@@ -119,7 +119,9 @@
         else body = '<span class="hexpr">' + exprTokens(p.e) + ' <span class="eq">=</span> <span class="hblank"></span>' + (p.suf ? '<span class="hsuf">' + esc(p.suf) + '</span>' : '') + '</span>';
         return '<div class="pc"><span class="pn">(' + p.no + ')</span><div class="pb">' + body + '</div></div>';
       }).join('');
-      return '<div class="band"><div class="band-h"><b>' + stage + '단계</b><span class="r">' + ((stage - 1) * 10 + 1) + '~' + stage * 10 + '번</span><span class="n">10문제</span></div><div class="band-g">' + cells + '</div></div>';
+      return '<div class="band"><div class="band-h"><b>' + stage + '단계</b>' +
+        '<span class="hit"><span class="hl">맞은 개수</span><span class="hbl"></span><span class="hmax">/ 10</span></span>' +
+        '</div><div class="band-g">' + cells + '</div></div>';
     }).join('');
     var codeText = opts.codeText != null ? opts.codeText : sheet.code;
     return '<div class="sheet ' + kind + (opts.draft ? ' draft' : '') + '">' +
@@ -132,8 +134,6 @@
       '</div>' +
       '<div class="sh-hair"></div>' +
       '<div class="bands">' + bands + '</div>' +
-      '<div class="sh-foot"><span>이름</span><span class="bl"></span><span>날짜</span><span class="bl s"></span>' +
-      '<span class="score"><span>1단계 점수</span><span class="bl q"></span><span>/ 10</span></span></div>' +
       '</div>';
   }
 

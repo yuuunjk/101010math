@@ -132,21 +132,16 @@ button.link:hover{color:var(--clay)}
 .band-h{display:flex;align-items:center;gap:8px;height:21px}
 .band-h b{font-size:11px;font-weight:700;color:#5B5145;background:#F7F2E8;
   border:1px solid #EAE3D4;border-radius:6px;padding:2px 7px}
-.band-h .r{font-size:10.5px;color:#8B8377}
 .band-h .k{font-size:10.5px;color:#9C9385;font-weight:500;margin-left:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.band-h .n{margin-left:auto;font-size:9.5px;color:#A79E8F;flex:0 0 auto}
+.band-h .hit{margin-left:auto;display:flex;align-items:center;gap:6px;flex:0 0 auto;color:#6E6559}
+.band-h .hit .hl{font-size:10px;color:#8B8377;font-weight:500}
+.band-h .hit .hbl{display:inline-block;width:46px;height:11px;border-bottom:1px solid #D8D1C4}
+.band-h .hit .hmax{font-size:10.5px;color:#8B8377;font-weight:500}
 .band-g{flex:1;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(2,1fr);
   column-gap:8px;padding-top:2px;min-height:0}
 .pc{position:relative;padding:13px 0 0 16px;min-width:0}
 .pc .pn{position:absolute;left:0;top:17px;font-size:10px;color:#8B8377}
 .pc .pb{padding-left:22px}
-.sh-foot{display:flex;align-items:center;gap:9px;font-size:10.5px;color:#8B8377;
-  border-top:1px solid #EDE7DB;padding-top:9px;margin-top:2px}
-.sh-foot .bl{display:inline-block;border-bottom:1px solid #D8D1C4;height:11px;width:104px}
-.sh-foot .bl.s{width:70px}
-.sh-foot .score{margin-left:auto;color:#6E6559;font-weight:700;display:flex;align-items:baseline;gap:6px}
-.sh-foot .score span{font-size:10.5px}
-.sh-foot .score .bl{width:44px}
 .sheet.draft .sh-no .v{color:#B4A797}
 
 /* 가로셈 문제지 — 2열 × 5행 (글자 잘림 없이 여유 있게) */
@@ -194,7 +189,8 @@ button.link:hover{color:var(--clay)}
 .sheet.k-div .sh-top{height:42px;gap:16px}
 .sheet.k-div .sh-hair{margin-top:7px}
 .sheet.k-div .band{padding:5px 0 2px}
-.sheet.k-div .band-h{height:17px}
+.sheet.k-div .band-h{height:18px}
+.sheet.k-div .band-h .hit .hbl{width:38px;height:9px}
 .sheet.k-div .pc{display:flex;flex-direction:column;height:100%;padding:0 0 0 20px}
 .sheet.k-div .pc .pn{top:38px}
 .sheet.k-div .pc .pb{flex:1;min-height:0;display:flex;align-items:stretch;padding-left:0}
