@@ -311,6 +311,8 @@
     if (!st.parent.printBy) st.parent.printBy = {};
     st.parent.printBy[st.parent.sel.unitKey] = mode;
     st.parent.print = mode;
+    // 지금 열어 둔 문제지에도 인쇄 구성을 기억시켜 둔다 (다른 기기로도 따라간다)
+    if (st.parent.code && st.sheets[st.parent.code]) st.sheets[st.parent.code].print = mode;
     S.save();
     render();
   }
@@ -718,6 +720,8 @@
     st.parent.sel = S.normalizeSel(sheet.sel);
     st.parent.code = sheet.code;
     st.parent.draft = null;
+    if (!st.parent.printBy) st.parent.printBy = {};
+    if (!st.parent.printBy[st.parent.sel.unitKey] && sheet.print) st.parent.printBy[st.parent.sel.unitKey] = sheet.print;
     followKid(sheet);
     ui.pop = null;
     S.save();
