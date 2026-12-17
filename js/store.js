@@ -1,0 +1,258 @@
+/* 11math · 10·10·10 연산 — 이 기기 저장소(localStorage) + 문제지·달력 기록 */
+(function () {
+  'use strict';
+
+  var M = (window.M11 = window.M11 || {});
+  var C = M.CURRICULUM, G = M.GEN;
+  var KEY = 'm11.state.v1';
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function dateKey(d) { d = d || new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function ymKey(d) { d = d || new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1); }
+  function shortDate(d) { d = d || new Date(); return String(d.getFullYear()).slice(-2) + pad2(d.getMonth() + 1) + pad2(d.getDate()); }
+
+  function freshState() {
+    return {
+      v: 1,
+      deviceId: 'dev-' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4),
+      view: 'parent',
+      parent: { sel: normalizeSel(Object.assign({}, C.DEFAULT)), code: null, draft: null },
+      kid: { code: null, stage: 1, focus: 1, field: 'q' },
+      calMonth: '',
+      settings: { syncUrl: '', syncKey: '1004', lastSyncAt: 0, lastSyncStatus: '' },
+      sheets: {},
+      calendar: {},
+      history: []
+    };
+  }
+
+  function normalizeSel(sel) {
+    var u = C.unit(sel.unitKey) || C.unit(C.DEFAULT.unitKey);
+    var out = {
+      grade: sel.grade || u.grade,
+      semester: sel.semester || '1·2학기',
+      unitKey: u.key,
+      op: sel.op || u.def
+    };
+    if (u.ops.indexOf(out.op) < 0) out.op = u.def;
+    out.carry = u.opt === 'carry' ? (sel.carry || 'with') : '';
+    out.rem = u.opt === 'rem' ? (sel.rem || 'mix') : '';
+    return out;
+  }
+
+  function selKey(sel) {
+    sel = normalizeSel(sel);
+    return [sel.grade, sel.semester, sel.unitKey, sel.op, sel.carry, sel.rem].join('|');
+  }
+
+  var state = freshState();
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) {
+        var s = JSON.parse(raw);
+        if (s && typeof s === 'object') {
+          var base = freshState();
+          state = Object.assign(base, s);
+          state.parent = Object.assign(base.parent, s.parent || {});
+          state.parent.sel = normalizeSel(state.parent.sel || C.DEFAULT);
+          state.kid = Object.assign(base.kid, s.kid || {});
+          state.settings = Object.assign(base.settings, s.settings || {});
+          state.sheets = s.sheets || {};
+          state.calendar = s.calendar || {};
+          state.history = s.history || [];
+        }
+      }
+    } catch (e) { state = freshState(); }
+    return state;
+  }
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 저장 공간이 없어도 화면은 동작 */ }
+  }
+
+  function randomSeed() {
+    try {
+      var a = new Uint32Array(1);
+      crypto.getRandomValues(a);
+      return (a[0] ^ (Date.now() & 0xffffffff)) >>> 0 || 1;
+    } catch (e) {
+      return (Math.floor(Math.random() * 0xfffffffe) + 1) >>> 0;
+    }
+  }
+
+  function nextCode(sel) {
+    var prefix = shortDate(new Date()) + '-' + C.letterFor(sel);
+    var max = 0;
+    Object.keys(state.sheets).forEach(function (k) {
+      var s = state.sheets[k];
+      if (s && s.code && s.code.indexOf(prefix) === 0) {
+        var n = parseInt(s.code.slice(prefix.length), 10);
+        if (n > max) max = n;
+      }
+    });
+    return prefix + (max + 1);
+  }
+
+  function createSheet(sel, seed) {
+    sel = normalizeSel(sel);
+    var code = nextCode(sel);
+    seed = (seed >>> 0) || randomSeed();
+    var now = Date.now();
+    var problems = G.generateProblems({
+      unitKey: sel.unitKey, op: sel.op, carry: sel.carry, rem: sel.rem, seed: seed
+    });
+    var sheet = {
+      code: code,
+      date: dateKey(new Date()),
+      createdAt: now,
+      updatedAt: now,
+      sel: sel,
+      seed: seed,
+      problems: problems,
+      progress: { stages: {}, finalStage: 0 }
+    };
+    state.sheets[code] = sheet;
+    save();
+    return sheet;
+  }
+
+  function findSheet(code) {
+    code = String(code || '').trim().toUpperCase();
+    return state.sheets[code] || null;
+  }
+
+  function listSheets() {
+    return Object.keys(state.sheets).map(function (k) { return state.sheets[k]; })
+      .sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+  }
+
+  function findTodaySheet(sel) {
+    var k = selKey(sel), dk = dateKey(new Date()), best = null;
+    Object.keys(state.sheets).forEach(function (c) {
+      var s = state.sheets[c];
+      if (s.date === dk && selKey(s.sel) === k) {
+        if (!best || (s.createdAt || 0) > (best.createdAt || 0)) best = s;
+      }
+    });
+    return best;
+  }
+
+  function stageOf(sheet, n) {
+    var p = sheet.progress || (sheet.progress = { stages: {}, finalStage: 0 });
+    if (!p.stages) p.stages = {};
+    if (!p.stages[n]) p.stages[n] = { answers: {}, graded: false, correct: 0, wrong: [] };
+    return p.stages[n];
+  }
+
+  /** 지금까지 열린 단계 (1~3). 앞 단계에서 틀린 게 있으면 다음 단계가 열린다. */
+  function unlockedStage(sheet) {
+    var p = sheet.progress || {};
+    var st = p.stages || {};
+    var open = 1;
+    for (var s = 1; s <= 2; s++) {
+      var x = st[s];
+      if (x && x.graded && x.wrong && x.wrong.length > 0) open = s + 1;
+    }
+    return open;
+  }
+
+  /** 어린이 모드에서 지금 보여 줄 단계 */
+  function kidStageFor(sheet, want) {
+    var maxOpen = unlockedStage(sheet);
+    if (want && want >= 1 && want <= maxOpen) return want;
+    if (want && want > maxOpen) return maxOpen;
+    return 1;
+  }
+
+  function touchSheet(sheet) {
+    sheet.updatedAt = Date.now();
+    save();
+  }
+
+  function recordCalendar(dk, stage, code) {
+    var cur = state.calendar[dk];
+    var next = cur ? { stage: Math.max(cur.stage || 0, stage), code: (cur.stage || 0) > stage ? cur.code : code, updatedAt: Date.now() }
+                   : { stage: stage, code: code, updatedAt: Date.now() };
+    state.calendar[dk] = next;
+    save();
+    return next;
+  }
+
+  function addHistory(entry) {
+    if (!state.history) state.history = [];
+    state.history.push(entry);
+    if (state.history.length > 300) state.history = state.history.slice(-300);
+    save();
+  }
+
+  function sheetStatus(sheet) {
+    var p = sheet.progress || {};
+    var st = p.stages || {};
+    if (p.finalStage) {
+      if (p.finalStage === 3) {
+        var s3 = st[3];
+        return { text: '3단계' + (s3 && s3.correct === 10 ? ' 10/10' : ' 완료'), ok: false, done: 3 };
+      }
+      return { text: p.finalStage + '단계 10/10', ok: true, done: p.finalStage };
+    }
+    for (var s = 3; s >= 1; s--) {
+      if (st[s] && st[s].graded) {
+        return { text: s + '단계 ' + st[s].correct + '/10', ok: st[s].correct === 10, done: 0 };
+      }
+    }
+    return { text: '1단계 채점 전', ok: false, done: 0 };
+  }
+
+  /** 다른 기기(시트)와 합칠 때 — 더 새로운 쪽을 남긴다 */
+  function mergeRemote(remote) {
+    if (!remote || !remote.ok) return false;
+    var changed = false;
+    (remote.sheets || []).forEach(function (rs) {
+      if (!rs || !rs.code) return;
+      var ls = state.sheets[rs.code];
+      if (!ls || (rs.updatedAt || 0) > (ls.updatedAt || 0)) {
+        // 원격 문제지가 더 새로우면 그대로 받는다. 로컬에만 있는 진행이 있으면 원격 우선.
+        state.sheets[rs.code] = rs;
+        changed = true;
+      }
+    });
+    var rc = remote.calendar || {};
+    Object.keys(rc).forEach(function (dk) {
+      var r = rc[dk]; if (!r) return;
+      var l = state.calendar[dk];
+      if (!l) { state.calendar[dk] = r; changed = true; return; }
+      var stage = Math.max(l.stage || 0, r.stage || 0);
+      if (stage !== l.stage) {
+        state.calendar[dk] = { stage: stage, code: (r.stage || 0) > (l.stage || 0) ? r.code : l.code, updatedAt: Math.max(l.updatedAt || 0, r.updatedAt || 0) };
+        changed = true;
+      }
+    });
+    if (Array.isArray(remote.history)) {
+      var have = {};
+      (state.history || []).forEach(function (h) { if (h && h.id) have[h.id] = 1; });
+      var merged = (state.history || []).slice();
+      remote.history.forEach(function (h) { if (h && h.id && !have[h.id]) { have[h.id] = 1; merged.push(h); changed = true; } });
+      merged.sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
+      state.history = merged.slice(-300);
+    }
+    if (changed) save();
+    return changed;
+  }
+
+  M.STORE = {
+    KEY: KEY,
+    load: load, save: save, freshState: freshState,
+    normalizeSel: normalizeSel, selKey: selKey,
+    dateKey: dateKey, ymKey: ymKey, shortDate: shortDate, pad2: pad2,
+    randomSeed: randomSeed, nextCode: nextCode, createSheet: createSheet,
+    findSheet: findSheet, listSheets: listSheets, findTodaySheet: findTodaySheet,
+    stageOf: stageOf, unlockedStage: unlockedStage, kidStageFor: kidStageFor,
+    touchSheet: touchSheet, recordCalendar: recordCalendar, addHistory: addHistory,
+    sheetStatus: sheetStatus, mergeRemote: mergeRemote
+  };
+
+  // state는 항상 최신 객체를 가리킨다
+  Object.defineProperty(M.STORE, 'state', { get: function () { return state; } });
+})();
