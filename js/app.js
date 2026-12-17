@@ -146,7 +146,7 @@
     else crumb = '<div class="crumb">' + esc(sel.grade + '학년 ' + sel.semester + ' · ' + unitName(sel.unitKey) + ' · ' + C.typeShort(sel)) + '</div>';
     var pOn = view !== 'kid', kOn = view === 'kid';
     return '<div class="brand"><div class="mark">10<sup>3</sup></div>' +
-      '<div class="t"><b>11math</b><span>10·10·10 연산 · 하루 10분 · A4 1장 30문제</span></div></div>' +
+      '<div class="t"><b>텐텐텐 연산 챌린지</b><span>10·10·10 연산 · 하루 10분 · A4 1장 30문제</span></div></div>' +
       '<div class="sep"></div>' + crumb + '<div class="spacer"></div>' +
       '<div class="date">' + fmtDateLong(new Date()) + '</div>' +
       '<span class="ver-chip">v' + VERSION + '</span>' +
@@ -1043,7 +1043,7 @@
       '<div class="row-btns"><button class="btn" id="btn-ping">연결 확인</button><button class="btn primary" id="btn-sync">지금 동기화</button></div>' +
       settingsStatusHTML() +
       '<div class="help">스프레드시트 → <b>확장 프로그램 → Apps Script</b>에 <b>11math_apps-script</b> 전체를 붙여넣고, <b>배포 → 새 배포 → 웹 앱</b>(실행: 나 · 액세스: 모든 사용자)으로 배포한 주소를 넣어 주세요. 비밀번호 기본값은 <b>1004</b>예요.</div>' +
-      '<div class="verline"><span>11math · 10·10·10 연산</span><b>v' + VERSION + '</b></div>' +
+      '<div class="verline"><span>텐텐텐 연산 챌린지 · 10·10·10 연산</span><b>v' + VERSION + '</b></div>' +
       '</div>';
     var root = modalShell(html);
     ui.modal = { type: 'settings' };
@@ -1063,7 +1063,7 @@
       try {
         var data = await SY.ping(url, key);
         statusEl.className = 'sync-status ok';
-        statusEl.textContent = '연결됐어요 · 11math 동기화 서버 v' + (data.version || VERSION) + ' (문제지 ' + (data.sheets || 0) + '장 · 달력 ' + (data.calendar || 0) + '일 기록됨)';
+        statusEl.textContent = '연결됐어요 · 동기화 서버 v' + (data.version || VERSION) + ' (문제지 ' + (data.sheets || 0) + '장 · 달력 ' + (data.calendar || 0) + '일 기록됨)';
       } catch (err) {
         statusEl.className = 'sync-status err';
         statusEl.textContent = err.message || '연결하지 못했어요.';

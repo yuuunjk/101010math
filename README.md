@@ -1,9 +1,9 @@
-# 11math · 10·10·10 연산
+# 텐텐텐 연산 챌린지 · 10·10·10 연산
 
 하루 10분, **A4 1장 30문제**로 끝내는 초등 1~6학년 연산 웹앱(PWA).
 부모 모드에서 문제지를 만들고 출력하며, 어린이 모드에서 답을 쓰고 채점한다.
 
-- 저장소: `yuuunjk/11math` (GitHub Pages 예정 — push 후 <https://yuuunjk.github.io/11math/>)
+- 저장소: `yuuunjk/101010math` (GitHub Pages — <https://yuuunjk.github.io/101010math/>)
 - 버전: **v1.0.0**
 
 ## 화면
