@@ -176,6 +176,37 @@
     });
   }
 
+  /** 한 단원을 3일 연속 통과했을 때 이어서 볼 단원 — 같은 학기 목록 다음, 없으면 전체 순서 다음 */
+  function nextUnit(sel) {
+    sel = sel || {};
+    var cur = unit(sel.unitKey);
+    if (!cur) return null;
+    var list = unitsFor(sel.grade || cur.grade, sel.semester || '1·2학기');
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].key === cur.key) {
+        if (i < list.length - 1) return list[i + 1];
+        break;
+      }
+    }
+    for (var j = 0; j < UNITS.length - 1; j++) {
+      if (UNITS[j].key === cur.key) return UNITS[j + 1];
+    }
+    return null;
+  }
+
+  /** 다음 단원으로 옮길 때의 선택 값 (학년·학기까지 그 단원에 맞춘다) */
+  function nextSel(sel) {
+    var nx = nextUnit(sel);
+    if (!nx) return null;
+    var sem = (sel && sel.semester) || '1·2학기';
+    if (sem !== '1·2학기') {
+      var list = unitsFor(nx.grade, sem), has = false;
+      for (var i = 0; i < list.length; i++) if (list[i].key === nx.key) has = true;
+      if (!has) sem = nx.term === 'both' ? '1·2학기' : nx.term;
+    }
+    return defaultsFor(nx.grade, sem, nx.key, sel);
+  }
+
   /** 학년·학기·단원·유형을 고를 때 기본 선택으로 맞출 값 */
   function defaultsFor(grade, semester, unitKey, prev) {
     var list = unitsFor(grade, semester);
@@ -194,8 +225,7 @@
     return { grade: grade, semester: semester, unitKey: u.key, op: op, carry: carry, rem: rem };
   }
 
-  function carryMode(sel, u) {
-    if (u.base.lockCarry) return u.base.lockCarry;
+  function carryMode(sel, u) {    if (u.base.lockCarry) return u.base.lockCarry;
     return sel.carry || 'with';
   }
 
@@ -266,7 +296,8 @@
 
   M.CURRICULUM = {
     UNITS: UNITS, BY_KEY: BY_KEY, CHIPS: CHIPS, SEMESTERS: SEMESTERS, GRADES: GRADES, DEFAULT: DEFAULT,
-    unit: unit, unitsFor: unitsFor, defaultsFor: defaultsFor, carryMode: carryMode,
+    unit: unit, unitsFor: unitsFor, nextUnit: nextUnit, nextSel: nextSel,
+    defaultsFor: defaultsFor, carryMode: carryMode,
     typeShort: typeShort, typeFull: typeFull, optTag: optTag, letterFor: letterFor,
     unitSemesterText: unitSemesterText
   };

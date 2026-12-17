@@ -169,6 +169,14 @@
     var g = $('[data-hdr="settings"]', hdr);
     if (g) g.addEventListener('click', openSettings);
   }
+  /** 어디서 달력을 열었는지 기억 — 3일 연속 추천은 부모 모드에서 연 달력에만 보인다 */
+  function openCalendar(from) {
+    var st = S.state;
+    st.calFrom = from;
+    st.calMonth = S.ymKey(new Date());
+    S.save();
+    setView('calendar');
+  }
   function setView(view) {
     var st = S.state;
     if (view === 'kid') {
@@ -377,6 +385,7 @@
             '<div class="ti">' + esc(C.typeFull(sel)) + '</div>' +
             '<div class="tags">' + tags.join('') + '</div>' +
             '<div class="sels">' + selBox('grade', '학년', sel.grade + '학년') + selBox('semester', '학기', sel.semester) + selBox('unit', '단원', unitName(sel.unitKey)) + '</div>' +
+            '<div data-streak-slot>' + streakHTML('parent') + '</div>' +
           '</div>' +
           '<div class="card c-type">' +
             '<div class="pick-h"><span>연산 유형</span><em>' + (u.opt === 'rem' ? '나눗셈은 세로셈으로' : (u.opt === 'carry' ? '받아올림·내림을 골라서' : '단원에 맞는 연산만')) + '</em></div>' +
@@ -400,6 +409,7 @@
             '<div class="sh-footbar"><span>' + esc(footLeft) + '</span><span>어린이 모드에 문제번호를 넣으면 1단계부터 채점해요</span></div>' +
           '</div>' +
           '<div class="col-rs">' +
+            '<div class="rec-home" data-streak-home></div>' +
             '<div class="card c-side">' +
               '<div class="side-h"><span class="lab">최근 문제지</span><button class="link" data-action="open-list">전체 보기</button></div>' +
               '<ul class="recent">' + recentItems(5) + '</ul>' +
@@ -420,6 +430,45 @@
         '</div>' +
       '</div>' +
     '</div>';
+  }
+
+  /* 1단계 3일 연속 통과 — 부모 모드·연산 달력에서만, 조용하게 */
+  function streakHTML(mode) {
+    if (mode === 'cal' && S.state.calFrom === 'kid') return '';
+    var sel = S.state.parent.sel;
+    var n = S.stage1Streak(sel.unitKey).n;
+    if (!n) return '';
+    var nx = n >= 3 ? C.nextSel(sel) : null;
+    var wrap = mode === 'cal' ? ' rec-cal' : '';
+    if (n >= 3 && nx) {
+      return '<div class="rec' + wrap + '">' +
+        '<div class="tx"><b>현재 단원 1단계 ' + n + '일 연속 통과!</b>' +
+        '<span>다음 단원(' + esc(unitName(nx.unitKey)) + ')으로 넘어갈까요?</span></div>' +
+        '<button class="btn rec-b" data-action="next-unit">다음 단원으로 넘어가기</button>' +
+        '</div>';
+    }
+    return '<div class="rec-lite' + wrap + '">1단계 연속 ' + n + '일째 통과' + (n >= 3 && !nx ? ' · 이 단원이 마지막이에요' : '') + '</div>';
+  }
+  function bindStreak(root) {
+    $all('[data-action="next-unit"]', root).forEach(function (b) {
+      b.addEventListener('click', gotoNextUnit);
+    });
+    // 넓은 화면(≥1240)은 왼쪽 열에 자리가 없어 추천을 오른쪽 열 위로 옮긴다
+    var slot = $('[data-streak-slot]', root), home = $('[data-streak-home]', root);
+    if (slot && home && window.matchMedia && window.matchMedia('(min-width:1240px)').matches) home.appendChild(slot);
+  }
+  function gotoNextUnit() {
+    var st = S.state;
+    var nx = C.nextSel(st.parent.sel);
+    if (!nx) { toast('이 단원이 마지막 단원이에요.'); return; }
+    var nm = unitName(nx.unitKey);
+    st.parent.sel = S.normalizeSel(nx);
+    st.parent.code = null;
+    st.parent.draft = null;
+    ui.pop = null;
+    S.save();
+    render();
+    toast(nm + ' 단원으로 넘어갔어요. 새 문제를 만들면 시작해요.');
   }
 
   function applySelChange(patch) {
@@ -509,7 +558,7 @@
       b.addEventListener('click', function () { openCodeModal('parent'); });
     });
     $all('[data-action="open-cal"]', root).forEach(function (b) {
-      b.addEventListener('click', function () { S.state.calMonth = S.ymKey(new Date()); setView('calendar'); });
+      b.addEventListener('click', function () { openCalendar('parent'); });
     });
     var bl = $('[data-action="lookup"]', root);
     var inp = $('#lk-in', root);
@@ -521,6 +570,7 @@
     }
     if (bl) bl.addEventListener('click', lookup);
     if (inp) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') lookup(); });
+    bindStreak(root);
   }
 
   async function doLookupKid(code, msgEl) {
@@ -793,7 +843,7 @@
 
   function bindKid(root) {
     $all('[data-action="go-parent"]', root).forEach(function (b) { b.addEventListener('click', function () { setView('parent'); }); });
-    $all('[data-action="go-cal"]', root).forEach(function (b) { b.addEventListener('click', function () { S.state.calMonth = S.ymKey(new Date()); setView('calendar'); }); });
+    $all('[data-action="go-cal"]', root).forEach(function (b) { b.addEventListener('click', function () { openCalendar('kid'); }); });
     $all('[data-action="next-stage"]', root).forEach(function (b) { b.addEventListener('click', function () { startStage(S.state.kid.stage + 1); }); });
     $all('[data-action="grade"]', root).forEach(function (b) { b.addEventListener('click', gradeCurrent); });
     $all('[data-action="open-code"]', root).forEach(function (b) { b.addEventListener('click', function () { openCodeModal('kid'); }); });
@@ -874,6 +924,7 @@
         '</div>' +
         '<div class="wd"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>' +
         '<div class="wgrid" style="grid-template-rows:repeat(' + md.weeks + ',minmax(52px,1fr))">' + cellsHtml + '</div>' +
+        streakHTML('cal') +
       '</div>' +
       '<div class="cal-rs">' +
         '<div class="card cal-sum">' +
@@ -905,6 +956,7 @@
         st.calMonth = S.ymKey(d); S.save(); render();
       });
     });
+    bindStreak(root);
   }
 
   /* ============================================================ MODALS */
@@ -958,7 +1010,7 @@
         var r = b.getAttribute('data-r');
         if (r === 'next') { startStage(stage + 1); return; }
         closeModal();
-        if (r === 'cal') { S.state.calMonth = S.ymKey(new Date()); setView('calendar'); }
+        if (r === 'cal') { openCalendar('kid'); }
       });
     });
   }

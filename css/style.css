@@ -325,6 +325,21 @@ button.link:hover{color:var(--clay)}
 .recent .r.ok{color:var(--sage);font-weight:700}
 .recent-empty{font-size:11px;color:var(--ink3);padding:10px 2px}
 
+/* 1단계 3일 연속 통과 — 달력·부모 모드 전용, 조용한 추천 */
+.rec{margin-top:10px;display:flex;align-items:center;gap:10px;padding:10px 11px;border-radius:12px;
+  background:var(--sage-soft);border:1px solid var(--sage-line)}
+.rec .tx{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+.rec .tx b{font-size:12px;font-weight:700;color:#4E7157;letter-spacing:-.005em}
+.rec .tx span{font-size:11px;color:var(--ink2)}
+.rec .rec-b{height:32px;padding:0 11px;font-size:11.5px;flex:0 0 auto;background:#fff;
+  border-color:var(--sage-line);color:#4E7157}
+.rec .rec-b:hover{border-color:#B9CDB2}
+.rec-lite{margin-top:9px;font-size:10.5px;color:var(--ink3)}
+.rec-cal{margin-top:6px}
+.rec-home:empty{display:none}
+.rec-home .rec{margin-top:0}
+.rec-home .rec-lite{margin-top:0;padding:10px 2px}
+
 /* mini calendar */
 .mini-wrap{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:7px}
 .wd{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:10.5px;color:var(--ink3);padding:2px 0 0}
@@ -664,6 +679,8 @@ button.link:hover{color:var(--clay)}
   .mode-lb span{display:none}
   #parent .main{padding:10px 12px 24px;gap:12px}
   .c-stage,.c-type,.c-plan,.c-sheet,.c-side,.cal-card,.cal-sum,.cal-note{padding:12px 13px 13px}
+  .rec{flex-wrap:wrap;gap:8px}
+  .rec .rec-b{width:100%}
   .c-stage .ti{font-size:17px}
   .col-rs{grid-template-columns:minmax(0,1fr);gap:12px}
   .cal-rs{grid-template-columns:minmax(0,1fr)}

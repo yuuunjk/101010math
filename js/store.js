@@ -205,6 +205,33 @@
     return { text: '1단계 채점 전', ok: false, done: 0 };
   }
 
+  /** 그 단원에서 1단계(1~10번)를 10/10으로 끝낸 날 ("YYYY-MM-DD" → 1) */
+  function stage1PassDays(unitKey) {
+    var days = {};
+    Object.keys(state.sheets).forEach(function (k) {
+      var s = state.sheets[k];
+      if (!s || !s.date || !s.sel || s.sel.unitKey !== unitKey) return;
+      var st = (s.progress && s.progress.stages) ? s.progress.stages[1] : null;
+      if (st && st.graded && st.correct === 10) days[s.date] = 1;
+    });
+    return days;
+  }
+
+  /** 오늘(오늘 아직 안 했으면 어제)부터 거꾸로 이어진 1단계 통과 연속 일수 */
+  function stage1Streak(unitKey) {
+    var days = stage1PassDays(unitKey);
+    var d = new Date();
+    d.setHours(12, 0, 0, 0);
+    if (!days[dateKey(d)]) d.setDate(d.getDate() - 1);
+    var n = 0, last = '';
+    while (days[dateKey(d)]) {
+      if (!last) last = dateKey(d);
+      n++;
+      d.setDate(d.getDate() - 1);
+    }
+    return { n: n, lastDay: last };
+  }
+
   /** 다른 기기(시트)와 합칠 때 — 더 새로운 쪽을 남긴다 */
   function mergeRemote(remote) {
     if (!remote || !remote.ok) return false;
@@ -250,7 +277,8 @@
     findSheet: findSheet, listSheets: listSheets, findTodaySheet: findTodaySheet,
     stageOf: stageOf, unlockedStage: unlockedStage, kidStageFor: kidStageFor,
     touchSheet: touchSheet, recordCalendar: recordCalendar, addHistory: addHistory,
-    sheetStatus: sheetStatus, mergeRemote: mergeRemote
+    sheetStatus: sheetStatus, mergeRemote: mergeRemote,
+    stage1PassDays: stage1PassDays, stage1Streak: stage1Streak
   };
 
   // state는 항상 최신 객체를 가리킨다
