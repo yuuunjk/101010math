@@ -337,6 +337,7 @@ button.link:hover{color:var(--clay)}
 .rec-lite{margin-top:9px;font-size:10.5px;color:var(--ink3)}
 .rec-cal{margin-top:6px}
 .rec-home:empty{display:none}
+[data-streak-slot]:empty{display:none}
 .rec-home .rec{margin-top:0}
 .rec-home .rec-lite{margin-top:0;padding:10px 2px}
 

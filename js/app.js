@@ -455,7 +455,7 @@
     });
     // 넓은 화면(≥1240)은 왼쪽 열에 자리가 없어 추천을 오른쪽 열 위로 옮긴다
     var slot = $('[data-streak-slot]', root), home = $('[data-streak-home]', root);
-    if (slot && home && window.matchMedia && window.matchMedia('(min-width:1240px)').matches) home.appendChild(slot);
+    if (slot && home && slot.children.length && window.matchMedia && window.matchMedia('(min-width:1240px)').matches) home.appendChild(slot);
   }
   function gotoNextUnit() {
     var st = S.state;
@@ -1209,7 +1209,15 @@
     registerSW();
 
     window.addEventListener('beforeprint', fillPrintRoot);
-    window.addEventListener('resize', fitPaper);
+    var wideNow = !!(window.matchMedia && window.matchMedia('(min-width:1240px)').matches);
+    window.addEventListener('resize', function () {
+      fitPaper();
+      var wide = !!(window.matchMedia && window.matchMedia('(min-width:1240px)').matches);
+      if (wide !== wideNow) {
+        wideNow = wide;
+        if (S.state.view === 'parent' && !ui.modal) render();
+      }
+    });
     window.addEventListener('orientationchange', fitPaper);
 
     document.addEventListener('click', function (e) {
