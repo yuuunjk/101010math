@@ -145,7 +145,7 @@
     else if (view === 'calendar') crumb = '<div class="crumb">연산 달력 · 그날 끝난 단계 기록</div>';
     else crumb = '<div class="crumb">' + esc(sel.grade + '학년 ' + sel.semester + ' · ' + unitName(sel.unitKey) + ' · ' + C.typeShort(sel)) + '</div>';
     var pOn = view !== 'kid', kOn = view === 'kid';
-    return '<div class="brand"><div class="mark">10<sup>3</sup></div>' +
+    return '<div class="brand">' +
       '<div class="t"><b>텐텐텐 연산 챌린지</b><span>10·10·10 연산 · 하루 10분 · A4 1장 30문제</span></div></div>' +
       '<div class="sep"></div>' + crumb + '<div class="spacer"></div>' +
       '<div class="date">' + fmtDateLong(new Date()) + '</div>' +
