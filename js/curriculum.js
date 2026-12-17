@@ -30,32 +30,28 @@
       type: '두 자리 수 ± 한 자리 수', base: { kind: 'addsub', digits: 2, oneDigit: true },
       ops: ['add', 'sub', 'addsub'], def: 'addsub', opt: 'carry', fmt: '세로셈 · 두 자리' }),
     U({ grade: 1, term: '2학기', key: 'g1-2-add1', name: '덧셈과 뺄셈(1)',
+      type: '두 자리 수 ± 한 자리 수 (받아올림 없이)', base: { kind: 'addsub', digits: 2, oneDigit: true, lockCarry: 'none' },
+      ops: ['add', 'sub', 'addsub'], def: 'addsub', opt: null, fmt: '세로셈 · 두 자리' }),
+    U({ grade: 1, term: '2학기', key: 'g1-2-add2', name: '덧셈과 뺄셈(2)',
       type: '두 자리 수 ± 한 자리 수', base: { kind: 'addsub', digits: 2, oneDigit: true },
       ops: ['add', 'sub', 'addsub'], def: 'addsub', opt: 'carry', fmt: '세로셈 · 두 자리' }),
-    U({ grade: 1, term: '2학기', key: 'g1-2-add2', name: '덧셈과 뺄셈(2)',
-      type: '두 자리 수 덧셈과 뺄셈', base: { kind: 'addsub', digits: 2 },
+    U({ grade: 1, term: '2학기', key: 'g1-2-add3', name: '덧셈과 뺄셈(3)',
+      type: '두 자리 수 ± 두 자리 수', base: { kind: 'addsub', digits: 2 },
       ops: ['add', 'sub', 'addsub'], def: 'addsub', opt: 'carry', fmt: '세로셈 · 두 자리' }),
 
-    /* ------------------------------------------------ 2학년 */
-    U({ grade: 2, term: '1학기', key: 'g2-1-1000', name: '세 자리 수',
-      type: '세 자리 수 덧셈과 뺄셈', base: { kind: 'addsub', digits: 3 },
-      ops: ['add', 'sub', 'addsub'], def: 'addsub', opt: 'carry', fmt: '세로셈 · 3자리' }),
+    /* ------------------------------------------------ 2학년 (두 자리 수 범위) */
     U({ grade: 2, term: '1학기', key: 'g2-1-add', name: '덧셈과 뺄셈',
-      type: '세 자리 수 덧셈과 뺄셈', base: { kind: 'addsub', digits: 3 },
-      ops: ['add', 'sub', 'addsub'], def: 'addsub', opt: 'carry', fmt: '세로셈 · 3자리' }),
-    U({ grade: 2, term: 'both', key: 'g2-length', name: '길이(cm·m)',
-      type: '세 자리 수 덧셈과 뺄셈', base: { kind: 'addsub', digits: 3 },
-      ops: ['add', 'sub', 'addsub'], def: 'addsub', opt: 'carry', fmt: '세로셈 · 3자리' }),
-    U({ grade: 2, term: '1학기', key: 'g2-1-mul', name: '곱셈',
+      type: '두 자리 수 ± 한 자리 수', base: { kind: 'addsub', digits: 2, oneDigit: true },
+      ops: ['add', 'sub', 'addsub'], def: 'addsub', opt: 'carry', fmt: '세로셈 · 두 자리' }),
+    U({ grade: 2, term: '2학기', key: 'g2-2-add', name: '덧셈과 뺄셈',
+      type: '두 자리 수 ± 두 자리 수', base: { kind: 'addsub', digits: 2 },
+      ops: ['add', 'sub', 'addsub'], def: 'addsub', opt: 'carry', fmt: '세로셈 · 두 자리' }),
+    U({ grade: 2, term: '2학기', key: 'g2-1-mul', name: '곱셈구구',
       type: '곱셈구구', base: { kind: 'mul', form: 'table' },
       ops: ['mul'], def: 'mul', opt: null, fmt: '가로셈 · 곱셈구구' }),
-
-    U({ grade: 2, term: '2학기', key: 'g2-2-10000', name: '네 자리 수',
-      type: '네 자리 수 덧셈과 뺄셈', base: { kind: 'addsub', digits: 4 },
-      ops: ['add', 'sub', 'addsub'], def: 'addsub', opt: 'carry', fmt: '세로셈 · 4자리' }),
-    U({ grade: 2, term: '2학기', key: 'g2-2-gugu', name: '곱셈구구',
-      type: '곱셈구구', base: { kind: 'mul', form: 'table' },
-      ops: ['mul'], def: 'mul', opt: null, fmt: '가로셈 · 곱셈구구' }),
+    U({ grade: 2, term: '2학기', key: 'g2-length', name: '길이 재기',
+      type: '두 자리 수 덧셈과 뺄셈', base: { kind: 'addsub', digits: 2 },
+      ops: ['add', 'sub', 'addsub'], def: 'addsub', opt: 'carry', fmt: '세로셈 · 두 자리' }),
     U({ grade: 2, term: '2학기', key: 'g2-2-time', name: '시각과 시간',
       type: '두 자리 수 덧셈과 뺄셈', base: { kind: 'addsub', digits: 2 },
       ops: ['add', 'sub', 'addsub'], def: 'addsub', opt: 'carry', fmt: '세로셈 · 두 자리' }),
@@ -64,15 +60,15 @@
     U({ grade: 3, term: '1학기', key: 'g3-1-add', name: '덧셈과 뺄셈',
       type: '세 자리 수 덧셈과 뺄셈', base: { kind: 'addsub', digits: 3 },
       ops: ['add', 'sub', 'addsub'], def: 'addsub', opt: 'carry', fmt: '세로셈 · 3자리' }),
-    U({ grade: 3, term: '1학기', key: 'g3-1-time', name: '길이와 시간',
-      type: '네 자리 수 덧셈과 뺄셈', base: { kind: 'addsub', digits: 4 },
-      ops: ['add', 'sub', 'addsub'], def: 'addsub', opt: 'carry', fmt: '세로셈 · 4자리' }),
-    U({ grade: 3, term: '1학기', key: 'g3-1-mul', name: '곱셈',
-      type: '(두 자리 수) × (한 자리 수)', base: { kind: 'mul', form: '2x1' },
-      ops: ['mul'], def: 'mul', opt: null, fmt: '세로셈 · 곱셈' }),
     U({ grade: 3, term: '1학기', key: 'g3-1-div', name: '나눗셈',
       type: '(두 자리 수) ÷ (한 자리 수)', base: { kind: 'div', form: '2x1' },
       ops: ['div'], def: 'div', opt: 'rem', fmt: '세로셈 · 나눗셈' }),
+    U({ grade: 3, term: '1학기', key: 'g3-1-mul', name: '곱셈',
+      type: '(두 자리 수) × (한 자리 수)', base: { kind: 'mul', form: '2x1' },
+      ops: ['mul'], def: 'mul', opt: null, fmt: '세로셈 · 곱셈' }),
+    U({ grade: 3, term: '1학기', key: 'g3-1-time', name: '길이와 시간',
+      type: '네 자리 수 덧셈과 뺄셈', base: { kind: 'addsub', digits: 4 },
+      ops: ['add', 'sub', 'addsub'], def: 'addsub', opt: 'carry', fmt: '세로셈 · 4자리' }),
 
     U({ grade: 3, term: '2학기', key: 'g3-2-mul', name: '곱셈',
       type: '(두 자리 수) × (두 자리 수)', base: { kind: 'mul', form: '2x2' },
@@ -85,9 +81,6 @@
       ops: ['add', 'sub', 'addsub'], def: 'addsub', opt: 'carry', fmt: '세로셈 · 3자리' }),
 
     /* ------------------------------------------------ 4학년 */
-    U({ grade: 4, term: '1학기', key: 'g4-1-big', name: '큰 수',
-      type: '다섯 자리 수 덧셈과 뺄셈', base: { kind: 'addsub', digits: 5 },
-      ops: ['add', 'sub', 'addsub'], def: 'addsub', opt: 'carry', fmt: '세로셈 · 5자리' }),
     U({ grade: 4, term: '1학기', key: 'g4-1-muldiv', name: '곱셈과 나눗셈',
       type: '(세 자리 수) × (두 자리 수) · (세 자리 수) ÷ (두 자리 수)',
       typeByOp: { mul: '(세 자리 수) × (두 자리 수)', div: '(세 자리 수) ÷ (두 자리 수)' },
@@ -97,9 +90,6 @@
     U({ grade: 4, term: '2학기', key: 'g4-2-decadd', name: '소수의 덧셈과 뺄셈',
       type: '소수 덧셈과 뺄셈', base: { kind: 'dec', form: 'addsub' },
       ops: ['add', 'sub', 'addsub'], def: 'addsub', opt: null, fmt: '가로셈 · 소수' }),
-    U({ grade: 4, term: '2학기', key: 'g4-2-decmul', name: '소수의 곱셈',
-      type: '(소수) × (자연수)', base: { kind: 'dec', form: 'mul' },
-      ops: ['mul'], def: 'mul', opt: null, fmt: '가로셈 · 소수' }),
     U({ grade: 4, term: '2학기', key: 'g4-2-fracadd', name: '분수의 덧셈과 뺄셈',
       type: '같은 분모 분수 덧셈과 뺄셈', base: { kind: 'frac', form: 'addsub' },
       ops: ['add', 'sub', 'addsub'], def: 'addsub', opt: null, fmt: '가로셈 · 분수' }),
@@ -126,14 +116,9 @@
     U({ grade: 6, term: '1학기', key: 'g6-1-decdiv', name: '소수의 나눗셈',
       type: '(소수) ÷ (자연수)', base: { kind: 'dec', form: 'div' },
       ops: ['div'], def: 'div', opt: null, fmt: '가로셈 · 소수' }),
-    U({ grade: 6, term: '1학기', key: 'g6-1-bigops', name: '큰 수의 곱셈과 나눗셈',
-      type: '(네 자리 수) × (두 자리 수) · (네 자리 수) ÷ (두 자리 수)',
-      typeByOp: { mul: '(네 자리 수) × (두 자리 수)', div: '(네 자리 수) ÷ (두 자리 수)' },
-      base: { kind: 'muldiv', big: true },
-      ops: ['mul', 'div', 'mixed'], def: 'mixed', opt: 'rem', fmt: '세로셈 · 곱셈·나눗셈' }),
 
     U({ grade: 6, term: '2학기', key: 'g6-2-fracdiv', name: '분수의 나눗셈',
-      type: '(분수) ÷ (자연수)', base: { kind: 'frac', form: 'div' },
+      type: '(분수) ÷ (분수)', base: { kind: 'frac', form: 'div2' },
       ops: ['div'], def: 'div', opt: null, fmt: '가로셈 · 분수' }),
     U({ grade: 6, term: '2학기', key: 'g6-2-decdiv', name: '소수의 나눗셈',
       type: '(소수) ÷ (소수)', base: { kind: 'dec', form: 'div2' },
@@ -156,7 +141,7 @@
   var GRADES = [1, 2, 3, 4, 5, 6];
 
   var DEFAULT = {
-    grade: 2, semester: '1·2학기', unitKey: 'g2-length',
+    grade: 3, semester: '1학기', unitKey: 'g3-1-add',
     op: 'addsub', carry: 'with', rem: 'mix'
   };
 
@@ -212,10 +197,7 @@
     var list = unitsFor(grade, semester);
     var u = null;
     for (var i = 0; i < list.length; i++) if (list[i].key === unitKey) u = list[i];
-    if (!u) {
-      if (grade === 2 && semester === '1·2학기') u = unit('g2-length');
-      if (!u) u = list[0];
-    }
+    if (!u) u = list[0];
     var op = u.def;
     if (prev && u.ops.indexOf(prev.op) >= 0) op = prev.op;
     var carry = 'with';
@@ -225,7 +207,8 @@
     return { grade: grade, semester: semester, unitKey: u.key, op: op, carry: carry, rem: rem };
   }
 
-  function carryMode(sel, u) {    if (u.base.lockCarry) return u.base.lockCarry;
+  function carryMode(sel, u) {
+    if (u.base.lockCarry) return u.base.lockCarry;
     return sel.carry || 'with';
   }
 

@@ -247,27 +247,36 @@
   }
 
   /* ---------------------------------------------------------- fraction */
+  /* 답은 ansN/ansD (약분 전 그대로) 로 두고, 채점은 값의 동치로 한다.
+     예) 3/8 + 2/8 → 5/8, 6/8 ÷ 3 → 6/24(=1/4) */
   function genFrac(rng, form, op) {
     if (form === 'addsub') {
-      var d = ri(rng, 3, 12), a, b, ans;
+      var d = ri(rng, 3, 12), a, b;
       if (op === 'add') {
         a = ri(rng, 1, d - 1); b = ri(rng, 1, Math.max(1, d - a));
-        ans = a + b;
-        return { k: 'h', e: a + '/' + d + ' + ' + b + '/' + d, ans: ans, suf: '/' + d, fr: 1 };
+        return { k: 'h', e: a + '/' + d + ' + ' + b + '/' + d, ansN: a + b, ansD: d, fr: 1 };
       }
-      a = ri(rng, 2, d - 1); b = ri(rng, 1, a - 1); ans = a - b;
-      return { k: 'h', e: a + '/' + d + ' − ' + b + '/' + d, ans: ans, suf: '/' + d, fr: 1 };
+      a = ri(rng, 2, d - 1); b = ri(rng, 1, a - 1);
+      return { k: 'h', e: a + '/' + d + ' − ' + b + '/' + d, ansN: a - b, ansD: d, fr: 1 };
     }
     if (form === 'mul') {
-      var d2 = ri(rng, 3, 12), a2 = ri(rng, 1, d2 - 1), n2 = ri(rng, 2, 5);
-      return { k: 'h', e: a2 + '/' + d2 + ' × ' + n2, ans: a2 * n2, suf: '/' + d2, fr: 1 };
+      // (분수) × (자연수) — 답이 1을 넘지 않게 (대분수 입력 없이 기약분수로 답할 수 있게)
+      var d2 = ri(rng, 3, 12), a2 = ri(rng, 1, Math.max(1, Math.floor(d2 / 2)));
+      var n2 = ri(rng, 2, Math.min(5, Math.max(2, Math.floor(d2 / a2))));
+      return { k: 'h', e: a2 + '/' + d2 + ' × ' + n2, ansN: a2 * n2, ansD: d2, fr: 1 };
     }
-    // div: (분수) ÷ (자연수) — 분자가 나누어떨어지는 것
-    var d3 = ri(rng, 4, 12), n3 = ri(rng, 2, 4);
-    var kmax = Math.floor((d3 - 1) / n3);
-    if (kmax < 1) { d3 = 6; n3 = 2; kmax = 2; }
-    var k = ri(rng, 1, kmax), a3 = k * n3;
-    return { k: 'h', e: a3 + '/' + d3 + ' ÷ ' + n3, ans: k, suf: '/' + d3, fr: 1 };
+    if (form === 'div') {
+      // (분수) ÷ (자연수)
+      var d3 = ri(rng, 3, 12), a3 = ri(rng, 1, d3 - 1), n3 = ri(rng, 2, 6);
+      return { k: 'h', e: a3 + '/' + d3 + ' ÷ ' + n3, ansN: a3, ansD: d3 * n3, fr: 1 };
+    }
+    // div2: (분수) ÷ (분수) — 둘 다 진분수, 몫도 1보다 작게 (기약분수로 답할 수 있게)
+    var dB = ri(rng, 2, 9), bB = ri(rng, 1, dB - 1);
+    var dA = ri(rng, 2, 9), aA = 0;
+    var maxA = Math.min(dA - 1, Math.floor((dA * bB - 1) / dB));
+    if (maxA >= 1) aA = ri(rng, 1, maxA);
+    else { dA = dB + 1; aA = ri(rng, 1, Math.min(dA - 1, bB)); }
+    return { k: 'h', e: aA + '/' + dA + ' ÷ ' + bB + '/' + dB, ansN: aA * dB, ansD: dA * bB, fr: 1 };
   }
 
   /* ------------------------------------------------- problem of one */
@@ -344,6 +353,7 @@
 
   function answerOf(p) {
     if (p.k === 'dv') return { q: String(p.q), r: String(p.r) };
+    if (p.k === 'h' && p.fr) { var f = fracOf(p); return f[0] + '/' + f[1]; }
     return String(p.ans);
   }
 
@@ -351,6 +361,25 @@
     s = String(s == null ? '' : s).trim();
     if (!/^\d{1,7}$/.test(s)) return null;
     return parseInt(s, 10);
+  }
+
+  /** '3/4' 또는 '2' → [분자, 분모] (값의 동치 비교용) */
+  function parseFrac(s) {
+    s = String(s == null ? '' : s).trim();
+    var m = /^(\d{1,4})\s*\/\s*(\d{1,4})$/.exec(s);
+    if (m) {
+      var n = +m[1], d = +m[2];
+      return d ? [n, d] : null;
+    }
+    m = /^(\d{1,7})$/.exec(s);
+    if (m) return [+m[1], 1];
+    return null;
+  }
+  function fracEq(a, b) { return a && b && a[1] && b[1] && a[0] * b[1] === b[0] * a[1]; }
+  function fracOf(p) {
+    if (p.ansN != null && p.ansD != null) return [p.ansN, p.ansD];
+    if (p.suf) return [p.ans, parseInt(String(p.suf).replace('/', ''), 10)];
+    return [p.ans, 1];
   }
 
   function check(p, input) {
@@ -368,6 +397,17 @@
       var v = parseFloat(s);
       return Math.abs(v - parseFloat(p.ans)) < 1e-6;
     }
+    if (p.k === 'h' && p.fr) {
+      var got = null;
+      if (s.indexOf('/') >= 0) got = parseFrac(s);
+      else {
+        var only = normInt(s);
+        if (only === null) return false;
+        // 새 문제는 자연수 답, 예전 문제지(ans + '/8')는 분자만 쓴 것으로 본다
+        got = (p.ansN != null) ? [only, 1] : [only, p.suf ? parseInt(String(p.suf).replace('/', ''), 10) : 1];
+      }
+      return !!got && fracEq(got, fracOf(p));
+    }
     var n = normInt(s);
     return n !== null && n === p.ans;
   }
@@ -381,6 +421,7 @@
 
   M.GEN = {
     hashSeed: hashSeed, mulberry32: mulberry32, generateProblems: generateProblems,
-    stmt: stmt, answerOf: answerOf, check: check, normInt: normInt, display: display
+    stmt: stmt, answerOf: answerOf, check: check, normInt: normInt, display: display,
+    parseFrac: parseFrac, fracEq: fracEq, fracOf: fracOf
   };
 })();

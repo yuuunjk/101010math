@@ -109,12 +109,14 @@
   function renderSheetHTML(sheet, opts) {
     opts = opts || {};
     var sel = sheet.sel, u = C.unit(sel.unitKey);
+    var ufmt = u ? u.fmt : '';
     var kind = sheetKind(sheet);
     var bands = [1, 2, 3].map(function (stage) {
       var cells = sheet.problems.slice((stage - 1) * 10, stage * 10).map(function (p) {
         var body;
         if (p.k === 'dv') body = dvHTML(p);
         else if (p.k === 'v') body = calcHTML(p);
+        else if (p.fr) body = '<span class="hexpr">' + exprTokens(p.e) + ' <span class="eq">=</span></span>';
         else body = '<span class="hexpr">' + exprTokens(p.e) + ' <span class="eq">=</span> <span class="hblank"></span>' + (p.suf ? '<span class="hsuf">' + esc(p.suf) + '</span>' : '') + '</span>';
         return '<div class="pc"><span class="pn">(' + p.no + ')</span><div class="pb">' + body + '</div></div>';
       }).join('');
@@ -128,7 +130,7 @@
         '<div class="sh-brand"><img class="sh-icon" src="icons/icon-192.png?v=3" width="40" height="40" alt="연산"><span class="nm">연산</span></div>' +
         '<div class="sh-vr"></div>' +
         '<div class="sh-mid"><div class="l1">' + esc(sel.grade + '학년 ' + sel.semester + ' | ' + unitName(sel.unitKey) + ' 단원') + '</div>' +
-        '<div class="l2"><span class="tx">' + esc(C.typeFull(sel)) + '</span><span class="sh-tag">' + esc(u.fmt) + ' · 30문제</span></div></div>' +
+        '<div class="l2"><span class="tx">' + esc(C.typeFull(sel)) + '</span><span class="sh-tag">' + esc(ufmt) + ' · 30문제</span></div></div>' +
         '<div class="sh-no"><div class="k">문제번호</div><div class="v">' + esc(codeText) + '</div></div>' +
       '</div>' +
       '<div class="sh-hair"></div>' +
@@ -620,7 +622,7 @@
     var body;
     if (p.k === 'v') body = calcHTML(p) + '<div class="ansrow">' + ans + '</div>';
     else body = '<span class="hexpr">' + exprTokens(p.e) + ' <span class="eq">=</span></span>' +
-      '<div class="ansrow" style="margin-left:0">' + ans + (p.suf ? '<span class="hsuf">' + esc(p.suf) + '</span>' : '') + '</div>';
+      '<div class="ansrow" style="margin-left:0">' + ans + ((p.suf && !p.fr) ? '<span class="hsuf">' + esc(p.suf) + '</span>' : '') + '</div>';
     return '<div class="' + cls2 + '" data-no="' + no + '"><span class="pn">(' + no + ')</span>' + badge + '<div class="blk">' + body + '</div></div>';
   }
 
@@ -695,16 +697,18 @@
     }
 
     var hasDec = probs.some(function (p) { return p.k === 'h' && p.dec; });
+    var isFrac = probs.some(function (p) { return p.k === 'h' && p.fr; });
     var isDiv = probs[0] && probs[0].k === 'dv';
     var rightAfter;
     if (!graded) {
       var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(function (k) { return '<button class="key" data-key="' + k + '">' + k + '</button>'; }).join('');
       var bottomRight;
-      if (hasDec) bottomRight = '<button class="key" data-key=".">.</button>';
-      else if (isDiv) bottomRight = '<button class="key fn sm" data-key="field">' + (field === 'q' ? '나머지 →' : '몫 →') + '</button>';
+      if (isDiv) bottomRight = '<button class="key fn sm" data-key="field">' + (field === 'q' ? '나머지 →' : '몫 →') + '</button>';
+      else if (hasDec) bottomRight = '<button class="key" data-key=".">.</button>';
+      else if (isFrac) bottomRight = '<button class="key" data-key="/">/</button>';
       else bottomRight = '<button class="key fn sm" data-key="next">다음 문제</button>';
       keys += '<button class="key fn" data-key="del">⌫ 지우기</button><button class="key" data-key="0">0</button>' + bottomRight;
-      var wide = (hasDec || isDiv) ? '<button class="wide" data-key="next">다음 문제 →</button>' : '';
+      var wide = (hasDec || isDiv || isFrac) ? '<button class="wide" data-key="next">다음 문제 →</button>' : '';
       rightAfter = '<div class="pad">' + keys + '</div>' + wide +
         '<button class="grade" data-action="grade">✅ 채점하기</button>';
     } else {
@@ -720,6 +724,7 @@
     if (!graded) {
       if (isDiv) knote = '<div class="knote"><b>몫을 쓰고 나머지 칸으로 넘어가요</b><br>나머지가 없으면 0을 써요</div>';
       else if (hasDec) knote = '<div class="knote"><b>소수점은 점(.) 키로 넣어요</b><br>10문제를 다 맞히면 오늘 연산 끝!</div>';
+      else if (isFrac) knote = '<div class="knote"><b>분수는 / 키로 넣어요 (예: 3/4)</b><br>약분한 답도, 약분하기 전 답도 맞아요</div>';
       else knote = '<div class="knote"><b>10문제를 다 맞히면 오늘 연산 끝!</b><br>2·3단계는 안 풀어도 돼요</div>';
     } else knote = '';
 
@@ -769,7 +774,11 @@
     var key = (p.k === 'dv' && field === 'r') ? (no + 'r') : String(no);
     var cur = ss.answers[key] || '';
     if (k === 'del') { cur = cur.slice(0, -1); ss.answers[key] = cur; }
-    else if (k === '.') {
+    else if (k === '/') {
+      if (!(p.k === 'h' && p.fr)) return;
+      if (cur === '' || cur.indexOf('/') >= 0 || cur.length >= 6) return;
+      cur += '/'; ss.answers[key] = cur;
+    } else if (k === '.') {
       if (!(p.k === 'h' && p.dec)) return;
       if (cur === '' || cur.indexOf('.') >= 0 || cur.length >= 6) return;
       cur += '.'; ss.answers[key] = cur;
@@ -777,7 +786,7 @@
       var maxLen;
       if (p.k === 'dv') maxLen = field === 'r' ? 2 : 3;
       else if (p.k === 'h' && p.dec) maxLen = 6;
-      else if (p.k === 'h' && p.fr) maxLen = 3;
+      else if (p.k === 'h' && p.fr) maxLen = 6;
       else maxLen = 6;
       if (cur.length >= maxLen) return;
       if (cur === '0') cur = '';
@@ -1390,6 +1399,14 @@
   function init() {
     S.load();
     var st = S.state;
+    // 교육과정 개정(2022) — 이 기기의 예전 단원 선택을 새 기본값으로 한 번만 옮긴다
+    if (st.cur !== 2) {
+      st.parent.sel = S.normalizeSel(Object.assign({}, C.DEFAULT));
+      st.parent.code = null;
+      st.parent.draft = null;
+      st.cur = 2;
+      S.save();
+    }
     var h = String(location.hash || '').replace('#', '');
     if (h === 'kid' || h === 'calendar' || h === 'parent') st.view = h;
 
@@ -1429,6 +1446,7 @@
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (/^[0-9]$/.test(e.key)) { handleKey(e.key); e.preventDefault(); }
       else if (e.key === '.') { handleKey('.'); e.preventDefault(); }
+      else if (e.key === '/') { handleKey('/'); e.preventDefault(); }
       else if (e.key === 'Backspace') { handleKey('del'); e.preventDefault(); }
       else if (e.key === 'Enter') { handleKey('next'); e.preventDefault(); }
       else if (e.key === 'Tab') { handleKey('field'); e.preventDefault(); }
