@@ -163,13 +163,14 @@
   function nextCode(sel) {
     var prefix = shortDate(new Date()) + '-' + C.letterFor(sel);
     var max = 0;
-    Object.keys(state.sheets).forEach(function (k) {
-      var s = state.sheets[k];
-      if (s && s.code && s.code.indexOf(prefix) === 0) {
-        var n = parseInt(s.code.slice(prefix.length), 10);
-        if (n > max) max = n;
-      }
-    });
+    function scan(code) {
+      if (!code || String(code).indexOf(prefix) !== 0) return;
+      var n = parseInt(String(code).slice(prefix.length), 10);
+      if (n > max) max = n;
+    }
+    Object.keys(state.sheets).forEach(function (k) { scan(k); });
+    // 지운 문제지의 번호도 다시 쓰지 않는다 — 지운 기록이 새 문제지를 가리지 않게
+    Object.keys(state.deletedSheets || {}).forEach(scan);
     return prefix + (max + 1);
   }
 
