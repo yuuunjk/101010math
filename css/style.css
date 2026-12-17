@@ -1163,6 +1163,9 @@ button.link:hover{color:var(--clay)}
     gap:10px;
   }
   #kid .pcard{padding:12px 14px 10px}
+  /* 좁아진 문제 카드에서 단원 설명이 '…'로 잘리지 않게 둘째 줄로 내린다 */
+  #kid .pc-top{flex-wrap:wrap;row-gap:2px}
+  #kid .pc-top .psub{order:9;flex:0 0 100%;font-size:11px}
   /* 키패드가 세로로 길어져도 숫자 키가 과하게 늘어나지 않게 — 키패드 묶음은 가운데 */
   #kid .kcard{justify-content:center;align-self:center;max-height:100%}
   #kid .kpad{flex:0 0 auto;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,minmax(0,112px));
