@@ -599,16 +599,7 @@
             '<div class="sh-footbar"><span>' + esc(footLeft) + '</span><span>어린이 모드에 문제번호를 넣으면 1단계부터 채점해요</span></div>' +
           '</div>' +
           '<div class="col-rs">' +
-            '<div class="rec-home" data-streak-home></div>' +
-            '<div class="card c-side">' +
-              '<div class="side-h"><span class="lab">최근 문제지</span><button class="link" data-action="open-list">전체 보기</button></div>' +
-              '<ul class="recent">' + recentItems(5) + '</ul>' +
-            '</div>' +
-            '<div class="card c-side">' +
-              '<div class="side-h"><span class="lab">' + (new Date().getMonth() + 1) + '월 연산 달력</span><button class="link" data-action="open-cal">전체 보기 ›</button></div>' +
-              miniCalHTML() +
-            '</div>' +
-            '<div class="card c-side grow">' +
+            '<div class="card c-side grow c-lookup">' +
               '<div class="side-h"><span class="lab">문제번호로 채점</span><span class="link">A4 ' + (pmSheet === '3' ? '3장' : '1장') + '</span></div>' +
               '<div class="lk">' +
                 '<div class="lk-f"><input class="lk-in" id="lk-in" value="' + esc(info.sheet ? info.sheet.code : '') + '" placeholder="예: 261217-A1" autocomplete="off" spellcheck="false"><button class="lk-b" data-action="lookup">확인</button></div>' +
@@ -616,6 +607,16 @@
                 '<div class="lk-msg" id="lk-msg"></div>' +
               '</div>' +
             '</div>' +
+            '<div class="card c-side c-recent">' +
+              '<div class="side-h"><span class="lab">최근 문제지</span><button class="link" data-action="open-list">전체 보기</button></div>' +
+              '<ul class="recent">' + recentItems(5) + '</ul>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="col-b">' +
+          '<div class="card c-side c-cal">' +
+            '<div class="side-h"><span class="lab">' + (new Date().getMonth() + 1) + '월 연산 달력</span><button class="link" data-action="open-cal">전체 보기 ›</button></div>' +
+            miniCalHTML() +
           '</div>' +
         '</div>' +
       '</div>' +

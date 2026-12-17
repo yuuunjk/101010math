@@ -1151,3 +1151,180 @@ button.link:hover{color:var(--clay)}
 .sheet .hblank.frb{width:86px}
 .sheet.p3 .hblank{width:104px}
 .sheet.p3 .hblank.frb{width:132px}
+
+/* =====================================================================
+   어린이 모드 — 어떤 화면에서도 좌측 문제 · 우측 키패드 2열
+   (태블릿 가로 1368·세로 800·폰 412 모두 같은 구조)
+   ===================================================================== */
+@media (max-width:1239px){
+  #kid .stage{
+    grid-template-columns:minmax(0,1fr) min(424px,36vw);
+    grid-template-rows:minmax(0,1fr);
+    gap:10px;
+  }
+  #kid .pcard{padding:12px 14px 10px}
+  /* 키패드가 세로로 길어져도 숫자 키가 과하게 늘어나지 않게 — 키패드 묶음은 가운데 */
+  #kid .kcard{justify-content:center;align-self:center;max-height:100%}
+  #kid .kpad{flex:0 0 auto;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,minmax(0,112px));
+    align-content:center;justify-content:stretch}
+}
+@media (max-width:719px){
+  #kid .stage{grid-template-columns:minmax(0,1fr) clamp(150px,38vw,200px);gap:8px}
+  #kid .pcard{padding:8px 10px 7px;border-radius:14px}
+  #kid .kcard{align-self:end;justify-content:flex-end;max-height:min(100%,600px)}
+  #kid .kpad{flex:0 0 auto;grid-template-rows:repeat(4,minmax(0,80px))}
+  /* 좁아진 문제 카드 안에서 겹치지 않게 */
+  #kid .pc-top{gap:4px}
+  #kid .pc-top .tag{height:17px;font-size:9px;padding:0 5px;border-radius:5px}
+  #kid .bigno{height:17px;padding:0 5px;border-radius:5px}
+  #kid .bigno b{font-size:10.5px}
+  #kid .bigno em{font-size:8px}
+  #kid .code-chip{height:17px;font-size:8.5px;padding:0 4px;border-radius:5px}
+  #kid .pc-top .count{font-size:9px}
+  #kid .pc-top .pright{gap:4px}
+  #kid .pc-body{gap:6px}
+  #kid .sum{--fs:46px}
+  #kid .hexpr.big{font-size:26px}
+  #kid .eqbig{font-size:22px}
+  #kid .eqbig.small{font-size:18px}
+  #kid .fhoriz{gap:8px}
+  #kid .abox{font-size:26px;height:40px;min-width:calc(var(--aw,3)*.6em + 16px);padding:0 6px}
+  #kid .abox.sm{height:32px;font-size:19px}
+  #kid .sufbig{font-size:17px}
+  #kid .fdv{gap:10px}
+  #kid .fdv .dv{--fs:30px;--dw:21px;--work:8px}
+  #kid .frem{margin-top:calc(30px*1.45);gap:2px}
+  #kid .frem .rl{font-size:8.5px}
+  #kid .pc-foot{font-size:9.5px;min-height:12px;line-height:1.35}
+  #kid .kcard{gap:5px;padding:7px 7px 8px;border-radius:13px}
+  #kid .khd .kl{font-size:9px}
+  #kid .khd .kr{font-size:8.5px}
+  #kid .kpad{gap:5px}
+  #kid .kpad .k{font-size:20px;border-radius:9px}
+  #kid .kpad .k.fn{font-size:9.5px;gap:1px}
+  #kid .kpad .k.fn .ar{font-size:10px}
+  #kid .kaux{gap:5px}
+  #kid .kaux .k{height:auto;min-height:30px;font-size:9.5px;line-height:1.15;padding:3px 2px;border-radius:8px;white-space:normal}
+  #kid .kdel{flex:0 0 32px;border-radius:9px;font-size:10px;gap:3px}
+  #kid .kdel .gl{font-size:12px}
+  #kid .kcard .grade{flex:0 0 40px;border-radius:10px;font-size:11.5px;gap:4px}
+  #kid .knote{font-size:8.5px;line-height:1.35}
+  #kid .kres .score b{font-size:34px}
+  #kid .kres .rtx{font-size:10px}
+  #kid .kres{gap:7px}
+  #kid .kres .grade{flex:0 0 44px;font-size:11px;padding:0 2px;text-align:center;line-height:1.2}
+  #kid .kres .wide{height:34px;font-size:10.5px}
+}
+
+/* =====================================================================
+   부모 모드 — 상단 2열(오늘의 연산 | 새 30문제) · 중단 2열(문제지 | 채점·최근)
+   · 하단 전체 폭(연산 달력)
+   ===================================================================== */
+@media (min-width:1240px){
+  #parent.view{overflow-y:auto;height:auto;min-height:0}
+  #parent .main{display:grid;grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto auto auto;align-items:start;align-content:start;
+    flex:0 0 auto;gap:16px;padding:16px 26px 20px}
+}
+@media (max-width:1239px){
+  #parent .main{display:grid;grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto auto auto;align-items:start;align-content:start;
+    flex:0 0 auto;gap:14px;padding:12px 14px 26px}
+}
+#parent .main>*{min-width:0}
+@media (max-width:1239px){#parent .c-sheet .mat{min-height:0;height:clamp(260px,46vh,560px)}}
+#parent .col-l{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:16px;min-height:0;overflow:visible;align-items:stretch}
+#parent .col-r{display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr);
+  gap:16px;min-height:0;align-items:stretch}
+@media (min-width:1240px){
+  #parent .col-r{grid-template-columns:minmax(0,0.74fr) minmax(0,1fr)}
+}
+#parent .col-rs{display:flex;flex-direction:column;gap:16px;min-height:0}
+#parent .col-b{display:block;min-width:0}
+#parent .c-stage,#parent .c-plan{height:auto;min-height:0;overflow:visible;flex:none}
+#parent .c-plan .stages{flex:0 0 auto;justify-content:flex-start}
+#parent .c-sheet{height:auto;min-height:0}
+#parent .c-sheet .mat{flex:1 1 auto;height:auto;min-height:clamp(300px,46vh,640px)}
+#parent .c-lookup .lk{justify-content:flex-start;padding-top:2px}
+/* 하단 전체 폭 달력은 가운데 정렬해 한 덩어리로 보이게 */
+#parent .c-cal .mini-wrap{max-width:580px;margin:0 auto;justify-content:flex-start;gap:8px}
+#parent .c-cal .mini-sum{justify-content:center}
+@media (min-width:1240px){
+  #parent .c-cal .mc{height:32px;font-size:11px}
+}
+@media (max-width:719px){
+  #parent .main{gap:12px;padding:10px 12px 24px}
+  #parent .col-l{gap:10px}
+  #parent .col-r{grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:10px}
+  #parent .col-rs{gap:10px}
+  #parent .c-stage{padding:10px 11px 11px}
+  #parent .c-plan{padding:10px 11px 11px}
+  #parent .c-stage .ti{font-size:15px}
+  #parent .c-stage .lab,#parent .c-plan .lab{font-size:10px}
+  #parent .c-stage .link,#parent .c-plan .link{font-size:10px}
+  #parent .ctabs .ct{font-size:10.5px;height:26px}
+  #parent .tag{height:19px;font-size:10px;padding:0 6px;border-radius:6px}
+  #parent .sels2{gap:5px}
+  #parent .sel-btn{height:36px;padding:0 6px}
+  #parent .sel-btn span{font-size:8.5px}
+  #parent .sel-btn b{font-size:10.5px;padding-right:8px}
+  #parent .sel-btn i{right:8px}
+  #parent .stepnav{gap:4px}
+  #parent .sn-b{width:24px;height:26px;flex:0 0 24px;border-radius:7px;font-size:12px}
+  #parent .sn-t{font-size:8.5px;gap:4px}
+  #parent .pick-h{font-size:9.5px}
+  #parent .pick-h em{display:none}
+  #parent .chips6{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  #parent .ch{height:30px;font-size:10.5px;border-radius:8px}
+  #parent .sw-row{height:auto;flex-wrap:wrap;gap:5px}
+  #parent .sw-lb{font-size:9.5px}
+  #parent .opts3 button{height:24px;padding:0 7px;font-size:10px}
+  #parent .rec .tx b{font-size:11px}
+  #parent .rec .tx span{font-size:10px}
+  #parent .c-plan .top{flex-wrap:wrap;gap:2px}
+  #parent .c-plan .top .link{display:none}
+  #parent .stages{gap:6px}
+  #parent .stages li{gap:6px;padding:6px 7px}
+  #parent .stages .sn{width:26px;flex:0 0 26px;font-size:9.5px}
+  #parent .stages b{font-size:10.5px}
+  #parent .stages em{font-size:8.5px}
+  #parent .stages .ss{font-size:8.5px;white-space:normal;text-align:right;line-height:1.2}
+  #parent .note{font-size:10px;padding:7px 8px;line-height:1.45}
+  #parent .c-plan .btn{height:38px;font-size:11.5px}
+  /* 문제지 카드 — 좁은 2열에서 겹치지 않게 */
+  #parent .c-sheet{padding:10px 10px 9px;gap:8px}
+  #parent .sh-head{gap:6px}
+  #parent .sh-head .no{font-size:16px}
+  #parent .sh-head .lab{font-size:10px}
+  #parent .sh-head .chips{gap:4px}
+  #parent .sh-head .btn{height:34px;font-size:11px;margin-top:4px;padding:0 8px;white-space:normal;line-height:1.2}
+  #parent .pr-row{flex-wrap:wrap;gap:4px}
+  #parent .pr-lb{font-size:10px}
+  #parent .opts3.pr{margin-left:0;width:100%}
+  #parent .opts3.pr button{flex:1;font-size:10px;padding:0 4px}
+  #parent .pr-hint{font-size:9px}
+  #parent .c-sheet .mat{min-height:0;height:min(38vh,280px);padding:6px}
+  #parent .pager{gap:4px;flex-wrap:wrap}
+  #parent .pager .pg{height:24px;padding:0 7px;font-size:10px}
+  #parent .pg-hint{font-size:9px}
+  #parent .sh-footbar{font-size:9px;gap:2px;flex-direction:column;align-items:flex-start}
+  #parent .sh-footbar span:last-child{text-align:left}
+  /* 채점·최근 */
+  #parent .c-side{padding:10px 10px 11px;gap:7px}
+  #parent .side-h .lab{font-size:10px}
+  #parent .side-h .link{font-size:9.5px}
+  #parent .lk{gap:6px}
+  #parent .lk-f{height:40px;padding:0 4px 0 7px;gap:4px;border-radius:9px}
+  #parent .lk-in{font-size:11px;letter-spacing:0}
+  #parent .lk-b{height:30px;padding:0 8px;font-size:10.5px;border-radius:7px}
+  #parent .lk-t{font-size:9px;line-height:1.4}
+  #parent .recent li{gap:4px;padding:6px 2px;font-size:9px;flex-wrap:wrap}
+  #parent .recent b{font-size:10.5px;white-space:nowrap}
+  #parent .recent .sub{display:none}
+  #parent .recent .r{font-size:8.5px;margin-left:auto}
+  #parent .c-cal .mc{height:26px;font-size:10px}
+  #parent .mini-wd{font-size:8.5px;gap:3px}
+  #parent .mini{gap:3px}
+  #parent .mini-sum{font-size:8.5px;gap:4px 8px}
+}
