@@ -7,6 +7,8 @@
   var VERSION = '1.0.0';
 
   var ui = { pop: null, modal: null, grave: null };
+  /** 한 번 열어 둔 세션 상태 — 부모 모드 잠금을 이번에 한 번 통과했는지 */
+  var session = { parentOk: false };
 
   /* ----------------------------------------------------------- helpers */
   function $(sel, root) { return (root || document).querySelector(sel); }
@@ -20,15 +22,17 @@
   var WD = ['일', '월', '화', '수', '목', '금', '토'];
   function fmtDateLong(d) { d = d || new Date(); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + WD[d.getDay()] + ')'; }
   function dateLabel(dateStr) {
-    var t = S.dateKey(new Date());
-    if (dateStr === t) return '오늘';
+    var d = S.toDate(dateStr);
+    if (!d) return '날짜 없음';
+    var dk = S.dateKey(d), t = S.dateKey(new Date());
+    if (dk === t) return '오늘';
     var y = new Date(); y.setDate(y.getDate() - 1);
-    if (dateStr === S.dateKey(y)) return '어제';
-    var p = String(dateStr).split('-');
-    return (+p[1]) + '월 ' + (+p[2]) + '일';
+    if (dk === S.dateKey(y)) return '어제';
+    return (d.getMonth() + 1) + '월 ' + d.getDate() + '일';
   }
   function timeLabel(ms) {
-    var d = new Date(ms || Date.now());
+    var d = S.toDate(ms);
+    if (!d) return '';
     return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
   }
   function unitName(key) { var u = C.unit(key); return u ? u.name : ''; }
@@ -76,7 +80,7 @@
   }
   function calcHTML(p) {
     var cols = Math.max(String(p.a).length, String(p.b).length);
-    return '<div class="calc" style="--cols:' + cols + '">' +
+    return '<div class="calc' + (cols >= 4 ? ' wide4' : '') + '" style="--cols:' + cols + '">' +
       '<div class="r"><i></i>' + digitsRow(p.a, cols) + '</div>' +
       '<div class="r"><i class="op">' + p.o + '</i>' + digitsRow(p.b, cols) + '</div>' +
       '<div class="rule"></div></div>';
@@ -101,23 +105,53 @@
       '<div class="num">' + digitsB(p.dvd) + '</div><div class="work"></div></div></div></div>';
   }
   function sheetKind(sheet) {
-    var k = sheet.problems && sheet.problems[0] ? sheet.problems[0].k : 'v';
-    if (k === 'dv') return 'k-div';
-    if (k === 'h') return 'k-horiz';
+    var ps = sheet.problems || [];
+    if (!ps.length) return '';
+    var allH = ps.every(function (p) { return p.k === 'h' || p.f === 'h'; });
+    if (allH) return 'k-horiz';
+    var allDiv = ps.every(function (p) { return p.k === 'dv' && p.f !== 'h'; });
+    if (allDiv) return 'k-div';
     return '';
   }
+
+  /** 가로셈 — 인쇄지 한 칸 폭에 맞춰 두 줄로 쓸지(inline=false) 한 줄로 쓸지 */
+  function arithHorizHTML(p, inline) {
+    var ex = p.a + ' ' + p.o + ' ' + p.b;
+    if (inline) return '<span class="hexpr">' + ex + ' <span class="eq">=</span> <span class="hblank"></span></span>';
+    return '<span class="hstack"><span class="hexpr">' + ex + '</span>' +
+      '<span class="hblanks"><span class="eq">=</span><span class="hblank"></span></span></span>';
+  }
+  function divHorizHTML(p, inline) {
+    var ex = p.dvd + ' ÷ ' + p.dvs;
+    var blanks = '<span class="hblank"></span>' + (p.r > 0 ? '<span class="hdots">…</span><span class="hblank"></span>' : '');
+    if (inline) return '<span class="hexpr">' + ex + ' <span class="eq">=</span> ' + blanks + '</span>';
+    return '<span class="hstack"><span class="hexpr">' + ex + '</span>' +
+      '<span class="hblanks"><span class="eq">=</span>' + blanks + '</span></span>';
+  }
+
+  /** 긴 문장 문제 — 인쇄지 한 칸에 한 줄로는 넘쳐 두 줄로 (문제 / = 빈칸) */
+  function hLongHTML(p) {
+    var blanks = '<span class="hblank"></span>' + (p.suf ? '<span class="hsuf">' + esc(p.suf) + '</span>' : '');
+    return '<span class="hstack"><span class="hexpr">' + exprTokens(p.e) + '</span>' +
+      '<span class="hblanks"><span class="eq">=</span>' + blanks + '</span></span>' +
+      (p.note ? '<span class="hnote">' + esc(p.note) + '</span>' : '');
+  }
+
   function renderSheetHTML(sheet, opts) {
     opts = opts || {};
     var sel = sheet.sel, u = C.unit(sel.unitKey);
-    var ufmt = u ? u.fmt : '';
+    var ufmt = C.fmtFor(sel, u);
     var kind = sheetKind(sheet);
+    var inline = (kind === 'k-horiz');
     var bands = [1, 2, 3].map(function (stage) {
       var cells = sheet.problems.slice((stage - 1) * 10, stage * 10).map(function (p) {
         var body;
-        if (p.k === 'dv') body = dvHTML(p);
-        else if (p.k === 'v') body = calcHTML(p);
+        if (p.k === 'dv') body = (p.f === 'h') ? divHorizHTML(p, inline) : dvHTML(p);
+        else if (p.k === 'v') body = (p.f === 'h') ? arithHorizHTML(p, inline) : calcHTML(p);
         else if (p.fr) body = '<span class="hexpr">' + exprTokens(p.e) + ' <span class="eq">=</span></span>';
-        else body = '<span class="hexpr">' + exprTokens(p.e) + ' <span class="eq">=</span> <span class="hblank"></span>' + (p.suf ? '<span class="hsuf">' + esc(p.suf) + '</span>' : '') + '</span>';
+        else if (p.two) body = hLongHTML(p);
+        else body = '<span class="hexpr">' + exprTokens(p.e) + ' <span class="eq">=</span> <span class="hblank"></span>' + (p.suf ? '<span class="hsuf">' + esc(p.suf) + '</span>' : '') + '</span>' +
+          (p.note ? '<span class="hnote">' + esc(p.note) + '</span>' : '');
         return '<div class="pc"><span class="pn">(' + p.no + ')</span><div class="pb">' + body + '</div></div>';
       }).join('');
       return '<div class="band"><div class="band-h"><b>' + stage + '단계</b>' +
@@ -168,18 +202,31 @@
       });
     });
     var g = $('[data-hdr="settings"]', hdr);
-    if (g) g.addEventListener('click', function () { requireLock(openSettings); });
+    if (g) g.addEventListener('click', function () {
+      // 부모 모드 잠금을 통과해 들어온 상태라면 설정은 한 번 더 묻지 않는다
+      if (S.state.view === 'parent' && session.parentOk) { openSettings(); return; }
+      requireLock(openSettings);
+    });
   }
   /** 어디서 달력을 열었는지 기억 — 3일 연속 추천은 부모 모드에서 연 달력에만 보인다 */
   function openCalendar(from) {
     var st = S.state;
     st.calFrom = from;
     st.calMonth = S.ymKey(new Date());
-    S.save();
-    setView('calendar');
+    setView('calendar');   // 잠금 확인은 setView 가 한다
   }
+  /** 부모 화면(부모 모드·연산 달력)은 잠금을 통과해야 열린다. 어린이 모드로 나가는 건 잠금 없음. */
   function setView(view) {
+    if ((view === 'parent' || view === 'calendar') && !session.parentOk) {
+      requireParentLock(function () { setView(view); });
+      return;
+    }
+    setViewNow(view);
+  }
+  function setViewNow(view) {
     var st = S.state;
+    // 어린이 모드로 나가면 부모 화면은 다시 잠긴다 — 들어올 때마다 비번/패턴
+    if (view === 'kid') session.parentOk = false;
     if (view === 'kid') {
       if (!st.kid.code || !st.sheets[st.kid.code]) {
         var list = S.listSheets();
@@ -213,7 +260,7 @@
       S.save();
     }
     var seed = st.parent.draft.seed;
-    var probs = G.generateProblems({ unitKey: sel.unitKey, op: sel.op, carry: sel.carry, rem: sel.rem, seed: seed });
+    var probs = G.generateProblems({ unitKey: sel.unitKey, op: sel.op, carry: sel.carry, rem: sel.rem, form: sel.form, seed: seed });
     var next = S.nextCode(sel);
     return { sheet: null, draft: true, problems: probs, code: next.slice(0, -1) + '?', nextCode: next, seed: seed, sel: sel };
   }
@@ -288,6 +335,16 @@
     });
   }
 
+  /* 삭제 버튼 — 목록 줄 오른쪽의 작은 휴지통 */
+  var TRASH_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" focusable="false">' +
+    '<path d="M4.5 7h15M9.5 7V5.2h5V7M7.2 7l.9 11.3h7.8L16.8 7" fill="none" stroke="currentColor" ' +
+    'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.4 10.4v5M13.6 10.4v5" ' +
+    'fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+  function delBtnHTML(code, from) {
+    return '<button class="del" type="button" data-del="' + esc(code) + '"' + (from ? ' data-del-from="' + esc(from) + '"' : '') +
+      ' title="문제지 삭제" aria-label="' + esc(code) + ' 문제지 삭제">' + TRASH_SVG + '</button>';
+  }
+
   function recentItems(limit) {
     var list = S.listSheets().slice(0, limit);
     if (!list.length) return '<div class="recent-empty">아직 만든 문제지가 없어요.</div>';
@@ -295,7 +352,7 @@
     return list.map(function (s) {
       var stt = S.sheetStatus(s);
       var cur = (s.code === S.state.parent.code) && S.selKey(s.sel) === curKey;
-      return '<li data-sheet="' + s.code + '" class="' + (cur ? 'cur' : '') + '"><b>' + s.code + '</b><span class="sub">' + dateLabel(s.date) + ' · A4 1장</span><span class="r ' + (stt.ok ? 'ok' : '') + '">' + stt.text + '</span></li>';
+      return '<li data-sheet="' + s.code + '" class="' + (cur ? 'cur' : '') + '"><b>' + s.code + '</b><span class="sub">' + dateLabel(s.date) + ' · A4 1장</span><span class="r ' + (stt.ok ? 'ok' : '') + '">' + stt.text + '</span>' + delBtnHTML(s.code) + '</li>';
     }).join('');
   }
 
@@ -344,8 +401,8 @@
     var tags = [];
     var ot = C.optTag(sel);
     if (ot) tags.push('<span class="tag">' + esc(ot) + '</span>');
-    tags.push('<span class="tag gray">' + esc(u.fmt) + '</span>');
-    var chips = C.CHIPS.map(function (ch) {
+    tags.push('<span class="tag gray">' + esc(C.fmtFor(sel, u)) + '</span>');
+    var chips = C.chipsFor(u).map(function (ch) {
       var on = sel.op === ch.key;
       var allowed = u.ops.indexOf(ch.key) >= 0;
       return '<button class="ch ' + (on ? 'on' : (allowed ? '' : 'off')) + '" data-chip="' + ch.key + '" ' + (allowed ? '' : 'disabled aria-disabled="true"') + '>' + ch.label + '</button>';
@@ -365,12 +422,24 @@
         }).join('') + '</div></div>';
     }
 
+    var formRow = '';
+    if (C.formAllowed(u)) {
+      var fm = S.normalizeSel(sel).form || 'v';
+      formRow = '<div class="sw-row"><span class="sw-lb">문제 형태</span><div class="opts3">' +
+        [['v', '세로셈'], ['h', '가로셈'], ['mix', '섞어서']].map(function (o) {
+          return '<button data-form="' + o[0] + '" class="' + (fm === o[0] ? 'on' : '') + '">' + o[1] + '</button>';
+        }).join('') + '</div></div>';
+    }
+    var pickEm = C.formAllowed(u) ? '세로셈·가로셈·섞어서'
+      : (u.opt === 'rem' ? '나눗셈은 세로셈으로' : (u.opt === 'carry' ? '받아올림·내림을 골라서' : '단원에 맞는 연산만'));
+
     var stages = planStages(info.sheet).map(function (s) {
       return '<li class="' + s.cls + '"><span class="sn">' + s.n + '단계</span><div><b>' + s.no + '</b><em>10문제</em></div><span class="ss">' + s.status + '</span></li>';
     }).join('');
 
     var sheetTags = '<span class="tag">30문제</span><span class="tag gray">1·2·3단계</span>' + (ot ? '<span class="tag gray">' + esc(ot) + '</span>' : '');
-    var footLeft = info.sheet ? ('생성 ' + timeLabel(info.sheet.createdAt) + ' · 10문제씩 3단계')
+    var madeLbl = info.sheet ? timeLabel(info.sheet.createdAt) : '';
+    var footLeft = info.sheet ? ((madeLbl ? '생성 ' + madeLbl + ' · ' : '') + '10문제씩 3단계')
       : '아직 저장 전 · 새 30문제 만들기 또는 출력을 누르면 문제번호가 발급돼요';
     var draftSheet = {
       code: info.code, sel: info.sel, problems: probs
@@ -389,8 +458,8 @@
             '<div data-streak-slot>' + streakHTML('parent') + '</div>' +
           '</div>' +
           '<div class="card c-type">' +
-            '<div class="pick-h"><span>연산 유형</span><em>' + (u.opt === 'rem' ? '나눗셈은 세로셈으로' : (u.opt === 'carry' ? '받아올림·내림을 골라서' : '단원에 맞는 연산만')) + '</em></div>' +
-            '<div class="chips6">' + chips + '</div>' + optRow +
+            '<div class="pick-h"><span>연산 유형</span><em>' + esc(pickEm) + '</em></div>' +
+            '<div class="chips6">' + chips + '</div>' + optRow + formRow +
           '</div>' +
           '<div class="card c-plan">' +
             '<div class="top"><span class="lab">A4 1장 = 30문제</span><span class="link">하루 최대 3단계</span></div>' +
@@ -498,6 +567,12 @@
     st.parent.code = null; st.parent.draft = null;
     S.save(); render();
   }
+  function applyForm(val) {
+    var st = S.state;
+    st.parent.sel = S.normalizeSel(Object.assign({}, st.parent.sel, { form: val }));
+    st.parent.code = null; st.parent.draft = null;
+    S.save(); render();
+  }
 
   function openSheetInParent(sheet) {
     var st = S.state;
@@ -537,12 +612,16 @@
         applyOpt(p[0], p[1]);
       });
     });
+    $all('[data-form]', root).forEach(function (b) {
+      b.addEventListener('click', function () { applyForm(b.getAttribute('data-form')); });
+    });
     $all('[data-sheet]', root).forEach(function (li) {
       li.addEventListener('click', function () {
         var s = S.findSheet(li.getAttribute('data-sheet'));
         if (s) openSheetInParent(s);
       });
     });
+    bindDeleteBtns(root);
     var bn = $('[data-action="new-sheet"]', root);
     if (bn) bn.addEventListener('click', function () {
       var st = S.state, sel = S.normalizeSel(st.parent.sel);
@@ -574,6 +653,46 @@
     bindStreak(root);
   }
 
+  /** 목록 안의 휴지통 버튼 — 줄 전체 클릭(문제지 열기)과 섞이지 않게 막는다 */
+  function bindDeleteBtns(root) {
+    $all('[data-del]', root).forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        openDeleteModal(b.getAttribute('data-del'), b.getAttribute('data-del-from') || 'home');
+      });
+    });
+  }
+
+  /** 삭제 확인 — 되돌릴 수 없으니 한 번 묻고 지운다 */
+  function openDeleteModal(code, from) {
+    var s = S.findSheet(code);
+    if (!s) { toast('그 문제번호를 찾을 수 없어요.'); return; }
+    var stt = S.sheetStatus(s);
+    var html = '<div class="mh"><b>문제지 삭제</b><button class="mx" data-mx aria-label="닫기">✕</button></div>' +
+      '<div class="mb delm">' +
+        '<div class="del-no">' + esc(s.code) + '</div>' +
+        '<div class="del-sub">' + esc(dateLabel(s.date) + ' · ' + C.typeShort(s.sel) + ' · ' + stt.text) + '</div>' +
+        '<div class="del-warn">이 문제지가 이 기기와 구글 시트에서 지워져요. 되돌릴 수 없어요.</div>' +
+        '<div class="row-btns"><button class="btn" type="button" data-dc="no">그대로 두기</button>' +
+        '<button class="btn danger" type="button" data-dc="yes">삭제</button></div>' +
+      '</div>';
+    var root = modalShell(html, 'del-conf');
+    ui.modal = { type: 'del' };
+    $all('[data-dc]', root).forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (b.getAttribute('data-dc') !== 'yes') { closeModal(); return; }
+        var ok = S.deleteSheet(code);
+        closeModal();
+        if (!ok) { toast('그 문제번호를 찾을 수 없어요.'); render(); return; }
+        SY.schedule();
+        render();
+        toast(s.code + ' 문제지를 지웠어요.');
+        if (from === 'list') openCodeModal('parent');
+      });
+    });
+  }
+
   async function doLookupKid(code, msgEl) {
     var sheet = S.findSheet(code);
     if (!sheet && SY.configured()) {
@@ -599,14 +718,26 @@
     var isFocus = no === focusNo && !ss.graded;
     var isWrong = ss.graded && ss.wrong.indexOf(no) >= 0;
     var badge = ss.graded ? ('<span class="badge-ck ' + (isWrong ? 'no">✕' : 'ok">✓') + '</span>') : '';
+    if (p.k === 'dv' && p.f === 'h') {
+      var hq = ss.answers[no] || '', hr = ss.answers[no + 'r'] || '';
+      var hqOn = isFocus && field === 'q' && !ss.graded, hrOn = isFocus && field === 'r' && !ss.graded;
+      var hcls = 'kc' + ((hq !== '' || hr !== '') ? ' filled' : '') + (isFocus ? ' focus' : '') + (ss.graded ? (isWrong ? ' wrong' : ' correct') : '');
+      var hqIn = (hq !== '' ? esc(hq) : '<span class="ph"></span>') + (hqOn ? '<span class="caret"></span>' : '');
+      var hrIn = (hr !== '' ? esc(hr) : '<span class="ph"></span>') + (hrOn ? '<span class="caret"></span>' : '');
+      return '<div class="' + hcls + '" data-no="' + no + '"><span class="pn">(' + no + ')</span>' + badge +
+        '<div class="blk"><span class="hexpr">' + p.dvd + ' ÷ ' + p.dvs + ' <span class="eq">=</span></span>' +
+        '<div class="ansrow"><div class="ans' + (hq !== '' ? ' filled' : '') + '">' + hqIn + '</div>' +
+        '<span class="hdots">…</span>' +
+        '<div class="ans rin' + (hr !== '' ? ' filled' : '') + '">' + hrIn + '</div></div></div></div>';
+    }
     if (p.k === 'dv') {
       var q = ss.answers[no] || '', r = ss.answers[no + 'r'] || '';
       var cls = 'qc' + ((q !== '' || r !== '') ? ' filled' : '') + (isFocus ? ' focus' : '') + (ss.graded ? (isWrong ? ' wrong' : ' correct') : '');
       var n = String(p.dvd).length, dn = String(p.dvs).length;
       var qInner;
       if (q !== '') qInner = q.split('').map(function (c) { return '<b>' + c + '</b>'; }).join('') + ((isFocus && field === 'q') ? '<span class="caret"></span>' : '');
-      else qInner = '<span class="ph">–</span>' + ((isFocus && field === 'q') ? '<span class="caret"></span>' : '');
-      var rInner = r !== '' ? '<b>' + esc(r) + '</b>' : '<span class="ph">–</span>';
+      else qInner = '<span class="ph"></span>' + ((isFocus && field === 'q') ? '<span class="caret"></span>' : '');
+      var rInner = r !== '' ? '<b>' + esc(r) + '</b>' : '<span class="ph"></span>';
       return '<div class="' + cls + '" data-no="' + no + '"><span class="pn">(' + no + ')</span>' + badge +
         '<div class="qmain"><div class="dv" style="--n:' + n + ';--dn:' + dn + '">' +
         '<div class="q"><span class="qin' + (q !== '' ? ' filled' : '') + (isFocus && field === 'q' ? ' focus' : '') + '">' + qInner + '</span></div>' +
@@ -616,12 +747,22 @@
         '</div></div>';
     }
     var val = ss.answers[no] || '';
-    var cls2 = 'kc' + (val !== '' ? ' filled' : '') + (isFocus ? ' focus' : '') + (ss.graded ? (isWrong ? ' wrong' : ' correct') : '');
-    var ansInner = val !== '' ? (esc(val) + (isFocus ? '<span class="caret"></span>' : '')) : ('<span class="ph">–</span>' + (isFocus ? '<span class="caret"></span>' : ''));
+    var longE = !!(p.k === 'h' && (p.note || String(p.e || '').length > 12));
+    var cls2 = 'kc' + (longE ? ' longx' : '') + (val !== '' ? ' filled' : '') + (isFocus ? ' focus' : '') + (ss.graded ? (isWrong ? ' wrong' : ' correct') : '');
+    var ansInner = val !== '' ? (esc(val) + (isFocus ? '<span class="caret"></span>' : '')) : ('<span class="ph"></span>' + (isFocus ? '<span class="caret"></span>' : ''));
     var ans = '<div class="ans' + (val !== '' ? ' filled' : '') + '">' + ansInner + '</div>';
     var body;
-    if (p.k === 'v') body = calcHTML(p) + '<div class="ansrow">' + ans + '</div>';
-    else body = '<span class="hexpr">' + exprTokens(p.e) + ' <span class="eq">=</span></span>' +
+    if (p.k === 'v' && p.f !== 'h') body = calcHTML(p) + '<div class="ansrow">' + ans + '</div>';
+    else if (p.k === 'v') body = '<span class="hexpr">' + p.a + ' ' + p.o + ' ' + p.b + ' <span class="eq">=</span></span>' +
+      '<div class="ansrow" style="margin-left:0">' + ans + '</div>';
+    else if (longE) {
+      // 긴 문장 문제 — 문제는 문제대로, '='는 답 칸 옆에 (좁은 화면에서도 안 잘리게)
+      body = '<span class="hexpr">' + exprTokens(p.e) + '</span>' +
+        (p.note ? '<span class="hnote">' + esc(p.note) + '</span>' : '') +
+        '<div class="ansrow" style="margin-left:0"><span class="eqnow">=</span>' + ans +
+        ((p.suf && !p.fr) ? '<span class="hsuf">' + esc(p.suf) + '</span>' : '') + '</div>';
+    } else body = '<span class="hexpr">' + exprTokens(p.e) + ' <span class="eq">=</span></span>' +
+      (p.note ? '<span class="hnote">' + esc(p.note) + '</span>' : '') +
       '<div class="ansrow" style="margin-left:0">' + ans + ((p.suf && !p.fr) ? '<span class="hsuf">' + esc(p.suf) + '</span>' : '') + '</div>';
     return '<div class="' + cls2 + '" data-no="' + no + '"><span class="pn">(' + no + ')</span>' + badge + '<div class="blk">' + body + '</div></div>';
   }
@@ -686,13 +827,13 @@
         var qv = ss.answers[focusNo] || '', rv = ss.answers[focusNo + 'r'] || '';
         var qAct = !graded && field === 'q', rAct = !graded && field === 'r';
         displayHTML = '<div class="display"><div class="dl">' + dl + '</div><div class="dfields">' +
-          '<span class="df' + (qAct ? ' on' : '') + '"><span class="dfl">몫</span><span class="dfv' + (qv === '' ? ' ph' : '') + '">' + (qv === '' ? '–' : esc(qv)) + (qAct ? '<span class="caret"></span>' : '') + '</span></span>' +
-          '<span class="df' + (rAct ? ' on' : '') + '"><span class="dfl">나머지</span><span class="dfv' + (rv === '' ? ' ph' : '') + '">' + (rv === '' ? '–' : esc(rv)) + (rAct ? '<span class="caret"></span>' : '') + '</span></span>' +
+          '<span class="df' + (qAct ? ' on' : '') + '"><span class="dfl">몫</span><span class="dfv' + (qv === '' ? ' ph' : '') + '">' + (qv === '' ? '' : esc(qv)) + (qAct ? '<span class="caret"></span>' : '') + '</span></span>' +
+          '<span class="df' + (rAct ? ' on' : '') + '"><span class="dfl">나머지</span><span class="dfv' + (rv === '' ? ' ph' : '') + '">' + (rv === '' ? '' : esc(rv)) + (rAct ? '<span class="caret"></span>' : '') + '</span></span>' +
           '</div></div>';
       } else {
         var val = ss.answers[focusNo] || '';
         displayHTML = '<div class="display"><div class="dl">' + dl + '</div><div class="dv-big">' +
-          (val === '' ? '<span class="ph">–</span>' : esc(val)) + ((!graded) ? '<span class="caret"></span>' : '') + '</div></div>';
+          (val === '' ? '<span class="ph"></span>' : esc(val)) + ((!graded) ? '<span class="caret"></span>' : '') + '</div></div>';
       }
     }
 
@@ -708,7 +849,12 @@
       else if (isFrac) bottomRight = '<button class="key" data-key="/">/</button>';
       else bottomRight = '<button class="key fn sm" data-key="next">다음 문제</button>';
       keys += '<button class="key fn" data-key="del">⌫ 지우기</button><button class="key" data-key="0">0</button>' + bottomRight;
-      var wide = (hasDec || isDiv || isFrac) ? '<button class="wide" data-key="next">다음 문제 →</button>' : '';
+      // 아래 덧줄 — 분수는 공백(대분수) 키, 소수·분수가 같이 나오면 / 키까지
+      var extra = [];
+      if (isFrac) extra.push('<button class="wide half" data-key="space">공백</button>');
+      if (isFrac && hasDec) extra.push('<button class="wide half" data-key="/">/</button>');
+      if (hasDec || isDiv || isFrac) extra.push('<button class="wide' + (extra.length ? ' half' : '') + '" data-key="next">다음 문제 →</button>');
+      var wide = extra.length ? '<div class="wide2">' + extra.join('') + '</div>' : '';
       rightAfter = '<div class="pad">' + keys + '</div>' + wide +
         '<button class="grade" data-action="grade">✅ 채점하기</button>';
     } else {
@@ -723,8 +869,9 @@
     var knote;
     if (!graded) {
       if (isDiv) knote = '<div class="knote"><b>몫을 쓰고 나머지 칸으로 넘어가요</b><br>나머지가 없으면 0을 써요</div>';
+      else if (hasDec && isFrac) knote = '<div class="knote"><b>소수는 점(.), 분수는 / 키로 넣어요</b><br>분수는 약분해서, 가분수는 대분수로(공백 키)</div>';
       else if (hasDec) knote = '<div class="knote"><b>소수점은 점(.) 키로 넣어요</b><br>10문제를 다 맞히면 오늘 연산 끝!</div>';
-      else if (isFrac) knote = '<div class="knote"><b>분수는 / 키로 넣어요 (예: 3/4)</b><br>약분한 답도, 약분하기 전 답도 맞아요</div>';
+      else if (isFrac) knote = '<div class="knote"><b>약분해서 기약분수로, 가분수는 대분수로</b><br>예: 6/8 → 3/4 · 5/3 → 1 2/3 (공백 키)</div>';
       else knote = '<div class="knote"><b>10문제를 다 맞히면 오늘 연산 끝!</b><br>2·3단계는 안 풀어도 돼요</div>';
     } else knote = '';
 
@@ -774,9 +921,15 @@
     var key = (p.k === 'dv' && field === 'r') ? (no + 'r') : String(no);
     var cur = ss.answers[key] || '';
     if (k === 'del') { cur = cur.slice(0, -1); ss.answers[key] = cur; }
+    else if (k === 'space') {
+      // 대분수 — '1 2/3' 처럼 정수부와 분수 사이를 띄우는 공백
+      if (!(p.k === 'h' && p.fr)) return;
+      if (cur === '' || cur.indexOf(' ') >= 0 || !/^\d{1,2}$/.test(cur)) return;
+      cur += ' '; ss.answers[key] = cur;
+    }
     else if (k === '/') {
       if (!(p.k === 'h' && p.fr)) return;
-      if (cur === '' || cur.indexOf('/') >= 0 || cur.length >= 6) return;
+      if (cur === '' || cur.indexOf('/') >= 0 || cur.length >= 8) return;
       cur += '/'; ss.answers[key] = cur;
     } else if (k === '.') {
       if (!(p.k === 'h' && p.dec)) return;
@@ -785,8 +938,7 @@
     } else if (/^[0-9]$/.test(k)) {
       var maxLen;
       if (p.k === 'dv') maxLen = field === 'r' ? 2 : 3;
-      else if (p.k === 'h' && p.dec) maxLen = 6;
-      else if (p.k === 'h' && p.fr) maxLen = 6;
+      else if (p.k === 'h' && p.fr) maxLen = cur.indexOf(' ') >= 0 ? 8 : 2;
       else maxLen = 6;
       if (cur.length >= maxLen) return;
       if (cur === '0') cur = '';
@@ -864,7 +1016,7 @@
         var no = +card.getAttribute('data-no');
         var stage = S.state.kid.stage, ss = S.stageOf(sheet, stage);
         S.state.kid.focus = no;
-        if (card.classList.contains('qc') && e.target.closest && e.target.closest('.rin')) S.state.kid.field = 'r';
+        if (e.target.closest && e.target.closest('.rin')) S.state.kid.field = 'r';
         else S.state.kid.field = 'q';
         S.save();
         if (!ss.graded) renderKidOnly();
@@ -1028,7 +1180,8 @@
     var curCode = target === 'kid' ? S.state.kid.code : S.state.parent.code;
     var items = list.length ? list.map(function (s) {
       var stt = S.sheetStatus(s);
-      return '<li data-pick-sheet="' + s.code + '" class="' + (s.code === curCode ? 'cur' : '') + '"><div><b>' + s.code + '</b><span class="sl-sub">' + dateLabel(s.date) + ' · ' + esc(C.typeShort(s.sel)) + '</span></div><span class="sl-r ' + (stt.ok ? 'ok' : '') + '">' + stt.text + '</span></li>';
+      return '<li data-pick-sheet="' + s.code + '" class="' + (s.code === curCode ? 'cur' : '') + '"><div><b>' + s.code + '</b><span class="sl-sub">' + dateLabel(s.date) + ' · ' + esc(C.typeShort(s.sel)) + '</span></div><span class="sl-r ' + (stt.ok ? 'ok' : '') + '">' + stt.text + '</span>' +
+        (target === 'parent' ? delBtnHTML(s.code, 'list') : '') + '</li>';
     }).join('') : '<li style="cursor:default;color:var(--ink3);font-size:12px">아직 만든 문제지가 없어요.</li>';
     var html = '<div class="mh"><b>' + (target === 'kid' ? '문제번호 선택' : '최근 문제지 전체 보기') + '</b><button class="mx" data-mx aria-label="닫기">✕</button></div>' +
       '<div class="mb">' +
@@ -1040,6 +1193,7 @@
     $all('[data-pick-sheet]', root).forEach(function (li) {
       li.addEventListener('click', function () { chooseSheet(li.getAttribute('data-pick-sheet'), target); });
     });
+    bindDeleteBtns(root);
     if (target === 'kid') {
       var inp = $('#code-in', root), go = $('#code-go', root), msg = $('#code-msg', root);
       async function submit() {
@@ -1083,11 +1237,24 @@
 
   /* ============================================================= LOCK */
   /** 설정 잠금 — 비밀번호(4자리) 또는 패턴(3×3). 비상비번 1004는 화면에 안내하지 않는다. */
+  /**
+   * 설정 잠금 — 비밀번호(4자리)와 패턴(3×3)을 따로 저장해 두고, 둘 중 아무거나 통과하면 열린다.
+   * 비상비번 1004는 화면에 안내하지 않는다.
+   */
   function lockCfg() {
     var s = S.state.settings;
-    if (!s.lock || typeof s.lock !== 'object') s.lock = { type: 'pin', salt: '', h: '' };
-    if (s.lock.type !== 'pattern') s.lock.type = 'pin';
-    return s.lock;
+    if (!s.lock || typeof s.lock !== 'object') s.lock = {};
+    var c = s.lock;
+    // 예전 한 벌(type/salt/h) 저장 → pin·pat 두 벌로 한 번만 옮긴다
+    if (c.h && !c.pin && !c.pat) {
+      var one = { salt: c.salt || '', h: c.h };
+      if (c.type === 'pattern') c.pat = one; else c.pin = one;
+    }
+    if (!c.pin || typeof c.pin !== 'object' || !c.pin.h) c.pin = null;
+    if (!c.pat || typeof c.pat !== 'object' || !c.pat.h) c.pat = null;
+    c.type = c.pin ? 'pin' : (c.pat ? 'pattern' : 'pin');
+    c.salt = ''; c.h = '';
+    return c;
   }
   function lockHash(salt, v) {
     var str = String(salt || '') + '::' + String(v == null ? '' : v), h = 5381;
@@ -1096,19 +1263,40 @@
   }
   function lockCheck(v) {
     var val = String(v == null ? '' : v);
-    if (val === '1004') return true;
+    if (val === '1004') return true;          // 비상비번 — 비밀번호 칸에서 항상 통과
     var c = lockCfg();
-    if (!c.h) return false;
-    return lockHash(c.salt, val) === c.h;
+    if (c.pin && lockHash(c.pin.salt, val) === c.pin.h) return true;
+    if (c.pat && lockHash(c.pat.salt, val) === c.pat.h) return true;
+    return false;
   }
   function lockSave(type, value) {
     var c = lockCfg();
-    c.type = type === 'pattern' ? 'pattern' : 'pin';
-    c.salt = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-    c.h = lockHash(c.salt, value);
+    var slot = { salt: Math.random().toString(36).slice(2, 10) + Date.now().toString(36) };
+    slot.h = lockHash(slot.salt, value);
+    if (type === 'pattern') c.pat = slot; else c.pin = slot;
+    c.type = c.pin ? 'pin' : (c.pat ? 'pattern' : 'pin');
     S.save();
   }
-  function lockTypeLabel() { return lockCfg().type === 'pattern' ? '패턴' : '비밀번호'; }
+  function lockTypeLabel() {
+    var c = lockCfg();
+    if (c.pin && c.pat) return '비밀번호 · 패턴';
+    if (c.pat) return '패턴';
+    if (c.pin) return '비밀번호';
+    return '아직 정하지 않음';
+  }
+  /** 잠금 화면을 열 때 처음 보여 줄 방식 — 정해 둔 것부터 */
+  function lockStartMode() {
+    var c = lockCfg();
+    return (!c.pin && c.pat) ? 'pattern' : 'pin';
+  }
+  function lockTabsHTML(mode) {
+    return '<div class="ltabs" role="tablist" aria-label="잠금 방식">' +
+      '<button class="lt' + (mode === 'pin' ? ' on' : '') + '" type="button" data-lt="pin" role="tab" aria-selected="' + (mode === 'pin') + '">비밀번호</button>' +
+      '<button class="lt' + (mode === 'pattern' ? ' on' : '') + '" type="button" data-lt="pattern" role="tab" aria-selected="' + (mode === 'pattern') + '">패턴</button>' +
+      '</div>';
+  }
+  var LOCK_SUB_PIN = '비밀번호 4자리를 넣어 주세요';
+  var LOCK_SUB_PAT = '패턴을 이어서 그려 주세요';
 
   function pinDots(n) {
     var out = '';
@@ -1127,17 +1315,40 @@
     return '<div class="mh"><b>' + esc(title) + '</b><button class="mx" data-mx aria-label="닫기">✕</button></div>';
   }
 
+  /** 잠금 방식 고르는 탭 — 어느 화면에서든 반대 방식으로 바로 넘어간다 */
+  function bindLockTabs(root, title, onValue, opts, mode) {
+    $all('[data-lt]', root).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var to = b.getAttribute('data-lt');
+        if (to === mode) return;
+        if (to === 'pattern') askPattern(title, LOCK_SUB_PAT, onValue, opts);
+        else askPin(title, LOCK_SUB_PIN, onValue, opts);
+      });
+    });
+  }
+  function lockHintHTML(tabs, kind) {
+    if (!tabs) return '';
+    var c = lockCfg();
+    if (kind === 'pin' && !c.pin) return '<div class="lock-hint">아직 비밀번호를 정하지 않았어요. ⚙️ 설정에서 정할 수 있어요.</div>';
+    if (kind === 'pattern' && !c.pat) return '<div class="lock-hint">아직 패턴을 정하지 않았어요. ⚙️ 설정 → 패턴으로 정할 수 있어요.</div>';
+    return '';
+  }
+
   /** 비밀번호 4자리 화면 — 누른 숫자는 입력 칸에도 버튼에도 드러나지 않는다(점만) */
-  function askPin(title, sub, onValue) {
-    var buf = '';
+  function askPin(title, sub, onValue, opts) {
+    opts = opts || {};
+    var tabs = !!opts.tabs, buf = '';
     var root = modalShell(lockHead(title) +
       '<div class="mb lockp">' +
+        (tabs ? lockTabsHTML('pin') : '') +
         '<div class="lock-t">' + esc(sub) + '</div>' +
+        lockHintHTML(tabs, 'pin') +
         '<div class="dots" id="lkm-dots">' + pinDots(0) + '</div>' +
         '<div class="lock-msg" id="lkm-msg"></div>' +
         '<div class="pad">' + padKeys() + '</div>' +
       '</div>');
     ui.modal = { type: 'lock' };
+    if (tabs) bindLockTabs(root, title, onValue, opts, 'pin');
     var dots = $('#lkm-dots', root), msg = $('#lkm-msg', root);
     function paint() { dots.innerHTML = pinDots(buf.length); }
     $all('[data-lk]', root).forEach(function (b) {
@@ -1158,17 +1369,21 @@
   }
 
   /** 패턴(3×3) 화면 — 이어서 그리거나 점을 차례로 눌러 [확인] */
-  function askPattern(title, sub, onValue, allowPin) {
+  function askPattern(title, sub, onValue, opts) {
+    opts = opts || {};
+    var allowPin = !!opts.allowPin, tabs = !!opts.tabs;
     var path = [];
     var root = modalShell(lockHead(title) +
       '<div class="mb lockp">' +
+        (tabs ? lockTabsHTML('pattern') : '') +
         '<div class="lock-t">' + esc(sub) + '</div>' +
+        lockHintHTML(tabs, 'pattern') +
         '<div class="pat" id="lkm-pat">' +
           '<svg class="pat-svg" aria-hidden="true"><polyline id="lkm-line" points=""></polyline></svg>' +
           '<div class="pat-g">' + [0, 1, 2, 3, 4, 5, 6, 7, 8].map(function (d) { return '<span class="pdot" data-d="' + d + '"></span>'; }).join('') + '</div>' +
         '</div>' +
         '<div class="lock-msg" id="lkm-msg"></div>' +
-        (allowPin ? '<button class="lock-alt" id="lkm-alt" type="button">숫자로 입력</button>' : '') +
+        (allowPin && !tabs ? '<button class="lock-alt" id="lkm-alt" type="button">숫자로 입력</button>' : '') +
       '</div>');
     ui.modal = { type: 'lock' };
     var pat = $('#lkm-pat', root), line = $('#lkm-line', root), msg = $('#lkm-msg', root);
@@ -1222,27 +1437,42 @@
     }
     pat.addEventListener('pointerup', finish);
     pat.addEventListener('pointercancel', finish);
-    if (allowPin) {
-      $('#lkm-alt', root).addEventListener('click', function () {
-        askPin(title, '비밀번호 4자리를 넣어 주세요', onValue);
-      });
+    if (allowPin && !tabs) {
+      var alt = $('#lkm-alt', root);
+      if (alt) alt.addEventListener('click', function () { askPin(title, LOCK_SUB_PIN, onValue, opts); });
     }
+    if (tabs) bindLockTabs(root, title, onValue, opts, 'pattern');
     setTimeout(measure, 0);
   }
 
-  /** 잠금을 통과하면 onOk */
-  function requireLock(onOk) {
-    if (lockCfg().type === 'pattern') {
-      askPattern('설정 잠금', '패턴을 이어서 그려 주세요', function (v) {
-        if (!lockCheck(v)) return false;
-        onOk(); return true;
-      }, true);
-    } else {
-      askPin('설정 잠금', '비밀번호 4자리를 넣어 주세요', function (v) {
-        if (!lockCheck(v)) return false;
-        onOk(); return true;
-      });
+  /** 잠금 화면 — 비밀번호/패턴 탭으로 골라 넣고, 통과하면 onOk */
+  function askLock(title, onOk) {
+    function verify(v) {
+      if (!lockCheck(v)) return false;
+      closeModal();
+      onOk();
+      return true;
     }
+    if (lockStartMode() === 'pattern') askPattern(title, LOCK_SUB_PAT, verify, { tabs: true, allowPin: true });
+    else askPin(title, LOCK_SUB_PIN, verify, { tabs: true, allowPattern: true });
+  }
+
+  /** 설정 잠금을 통과하면 onOk */
+  function requireLock(onOk) {
+    askLock('설정 잠금', onOk);
+  }
+
+  /** 부모 모드 잠금을 통과하면 onOk — 통과한 사실을 이번 세션에 기억한다 */
+  function requireParentLock(onOk) {
+    var c = lockCfg();
+    if (!c.pin && !c.pat) {
+      // 아직 비밀번호도 패턴도 정하지 않은 첫 사용 — 막지 않고 설정에서 정하도록 알린다
+      session.parentOk = true;
+      onOk();
+      toast('부모 모드 잠금이 아직 없어요. ⚙️ 설정에서 비밀번호를 정해 두세요.', 4200);
+      return;
+    }
+    askLock('부모 모드 잠금', function () { session.parentOk = true; onOk(); });
   }
 
   function changePin() {
@@ -1291,7 +1521,7 @@
   }
 
   function openSettings() {
-    var st = S.state.settings;
+    var st = S.state.settings, lc = lockCfg();
     var html = '<div class="mh"><b>설정</b><button class="mx" data-mx aria-label="닫기">✕</button></div>' +
       '<div class="mb">' +
       '<div class="sec-t">구글 시트 다기기 동기화</div>' +
@@ -1301,7 +1531,8 @@
       settingsStatusHTML() +
       '<div class="sec-t">설정 잠금</div>' +
       '<div class="lock-now">지금 잠금 · <b>' + lockTypeLabel() + '</b></div>' +
-      '<div class="row-btns"><button class="btn" id="lk-set-pin" type="button">비밀번호 바꾸기</button><button class="btn" id="lk-set-pat" type="button">패턴으로 바꾸기</button></div>' +
+      '<div class="help">비밀번호와 패턴을 둘 다 정해 두면 잠금 화면에서 둘 중 아무거나 넣어도 열려요.</div>' +
+      '<div class="row-btns"><button class="btn" id="lk-set-pin" type="button">' + (lc.pin ? '비밀번호 바꾸기' : '비밀번호 정하기') + '</button><button class="btn" id="lk-set-pat" type="button">' + (lc.pat ? '패턴 바꾸기' : '패턴 정하기') + '</button></div>' +
       '</div>';
     var root = modalShell(html);
     ui.modal = { type: 'settings' };
@@ -1408,7 +1639,19 @@
       S.save();
     }
     var h = String(location.hash || '').replace('#', '');
-    if (h === 'kid' || h === 'calendar' || h === 'parent') st.view = h;
+    // 이번 판부터는 처음 열 때 어린이 모드 — 보던 모드는 한 번만 어린이 모드로 옮긴다
+    if (st.mode !== 2) {
+      st.view = 'kid';
+      st.mode = 2;
+      S.save();
+    }
+    var target = (h === 'kid' || h === 'calendar' || h === 'parent') ? h : st.view;
+    var needLock = (target === 'parent' || target === 'calendar');
+    st.view = needLock ? 'kid' : target;   // 잠금을 통과하기 전엔 어린이 화면
+    // 잠금 전에는 해시를 비워 둔다 — #parent 로 바로 열리거나 화면이 그 위치로 스크롤되지 않게
+    if (needLock) {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* noop */ }
+    }
 
     if (Object.keys(st.sheets).length === 0) {
       var sheet = S.createSheet(st.parent.sel, null);
@@ -1423,6 +1666,10 @@
 
     render();
     registerSW();
+    window.scrollTo(0, 0);
+
+    // 저장돼 있던 보던 모드가 부모 화면이면 잠금부터 묻는다
+    if (needLock) setTimeout(function () { requireParentLock(function () { setView(target); }); }, 340);
 
     window.addEventListener('beforeprint', fillPrintRoot);
     var wideNow = !!(window.matchMedia && window.matchMedia('(min-width:1240px)').matches);
@@ -1447,6 +1694,7 @@
       if (/^[0-9]$/.test(e.key)) { handleKey(e.key); e.preventDefault(); }
       else if (e.key === '.') { handleKey('.'); e.preventDefault(); }
       else if (e.key === '/') { handleKey('/'); e.preventDefault(); }
+      else if (e.key === ' ') { handleKey('space'); e.preventDefault(); }
       else if (e.key === 'Backspace') { handleKey('del'); e.preventDefault(); }
       else if (e.key === 'Enter') { handleKey('next'); e.preventDefault(); }
       else if (e.key === 'Tab') { handleKey('field'); e.preventDefault(); }

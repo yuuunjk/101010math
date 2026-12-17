@@ -11,16 +11,90 @@
   function ymKey(d) { d = d || new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1); }
   function shortDate(d) { d = d || new Date(); return String(d.getFullYear()).slice(-2) + pad2(d.getMonth() + 1) + pad2(d.getDate()); }
 
+  /* ---------- 날짜 풀기 — 동기화로 들어온 값이 Date·ISO·문자열·숫자 무엇이든 ---------- */
+  function toDate(v) {
+    if (v == null || v === '') return null;
+    if (v instanceof Date) return isNaN(v.getTime()) ? null : v;
+    if (typeof v === 'number' && isFinite(v)) {
+      var d0 = new Date(v < 1e11 ? v * 1000 : v);
+      return isNaN(d0.getTime()) ? null : d0;
+    }
+    var s = String(v).trim();
+    if (!s) return null;
+    var m = /^(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})/.exec(s);
+    if (m) {
+      var d1 = new Date(+m[1], +m[2] - 1, +m[3], 12, 0, 0, 0);
+      return isNaN(d1.getTime()) ? null : d1;
+    }
+    var d2 = new Date(s);
+    return isNaN(d2.getTime()) ? null : d2;
+  }
+  /** 어떤 날짜 값이든 'YYYY-MM-DD' 로. 못 풀면 fallback */
+  function dkOf(v, fallback) {
+    var d = toDate(v);
+    if (d) return dateKey(d);
+    var s = String(v == null ? '' : v).trim();
+    var m = /^(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})/.exec(s);
+    if (m) return m[1] + '-' + pad2(+m[2]) + '-' + pad2(+m[3]);
+    return fallback == null ? '' : fallback;
+  }
+  /** 어떤 시각 값이든 밀리초 숫자로. 못 풀면 0 */
+  function msOf(v) {
+    if (typeof v === 'number' && isFinite(v) && v > 0) return v < 1e11 ? Math.round(v * 1000) : Math.round(v);
+    var n = Number(v);
+    if (String(v == null ? '' : v).trim() !== '' && isFinite(n) && n > 0) return n < 1e11 ? Math.round(n * 1000) : Math.round(n);
+    var d = toDate(v);
+    return d ? d.getTime() : 0;
+  }
+  /** 시트에서 받은 문제지의 날짜·시각·숫자 칸을 이 기기 형식으로 맞춘다 */
+  function normalizeSheet(s) {
+    if (!s || typeof s !== 'object' || !s.code) return s;
+    var dk = dkOf(s.date, '');
+    if (dk) s.date = dk;
+    var c = msOf(s.createdAt); if (c) s.createdAt = c;
+    var u = msOf(s.updatedAt); if (u) s.updatedAt = u;
+    if (!s.createdAt) s.createdAt = s.updatedAt || 0;
+    if (typeof s.seed === 'string') s.seed = Number(s.seed) || 0;
+    if (s.sel && typeof s.sel.grade === 'string') s.sel.grade = Number(s.sel.grade) || 0;
+    if (!Array.isArray(s.problems)) s.problems = [];
+    return s;
+  }
+  /** 저장돼 있던 기록의 날짜·달력 키를 한 번 훑어 고친다 (NaN월 NaN일 방지) */
+  function healDates() {
+    var changed = false;
+    Object.keys(state.sheets || {}).forEach(function (k) {
+      var s = state.sheets[k]; if (!s) return;
+      var dk = dkOf(s.date, '');
+      if (dk && s.date !== dk) { s.date = dk; changed = true; }
+      var c = msOf(s.createdAt), u = msOf(s.updatedAt);
+      if (c && s.createdAt !== c) { s.createdAt = c; changed = true; }
+      if (u && s.updatedAt !== u) { s.updatedAt = u; changed = true; }
+      if (!s.createdAt && s.updatedAt) { s.createdAt = s.updatedAt; changed = true; }
+    });
+    var cal = {}, any = false;
+    Object.keys(state.calendar || {}).forEach(function (k) {
+      var r = state.calendar[k]; if (!r) return;
+      var dk = dkOf(k, '');
+      if (!dk) { any = true; return; }
+      if (dk !== k) { any = true; changed = true; }
+      var cur = cal[dk];
+      if (!cur || (Number(r.stage) || 0) > (Number(cur.stage) || 0)) cal[dk] = r;
+    });
+    if (any) state.calendar = cal;
+    if (changed) save();
+  }
+
   function freshState() {
     return {
       v: 1,
       deviceId: 'dev-' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4),
-      view: 'parent',
+      view: 'kid',
       parent: { sel: normalizeSel(Object.assign({}, C.DEFAULT)), code: null, draft: null },
       kid: { code: null, stage: 1, focus: 1, field: 'q' },
       calMonth: '',
       settings: { syncUrl: '', syncKey: '1004', lastSyncAt: 0, lastSyncStatus: '' },
       sheets: {},
+      deletedSheets: {},
       calendar: {},
       history: []
     };
@@ -37,12 +111,14 @@
     if (u.ops.indexOf(out.op) < 0) out.op = u.def;
     out.carry = u.opt === 'carry' ? (sel.carry || 'with') : '';
     out.rem = u.opt === 'rem' ? (sel.rem || 'mix') : '';
+    // 문제 형태(세로셈·가로셈·섞어서) — 가로·세로 둘 다 되는 연산 단원에만
+    out.form = (C.formAllowed && C.formAllowed(u)) ? (sel.form === 'h' || sel.form === 'mix' ? sel.form : 'v') : '';
     return out;
   }
 
   function selKey(sel) {
     sel = normalizeSel(sel);
-    return [sel.grade, sel.semester, sel.unitKey, sel.op, sel.carry, sel.rem].join('|');
+    return [sel.grade, sel.semester, sel.unitKey, sel.op, sel.carry, sel.rem, sel.form].join('|');
   }
 
   var state = freshState();
@@ -60,11 +136,13 @@
           state.kid = Object.assign(base.kid, s.kid || {});
           state.settings = Object.assign(base.settings, s.settings || {});
           state.sheets = s.sheets || {};
+          state.deletedSheets = s.deletedSheets || {};
           state.calendar = s.calendar || {};
           state.history = s.history || [];
         }
       }
     } catch (e) { state = freshState(); }
+    healDates();
     return state;
   }
 
@@ -101,7 +179,7 @@
     seed = (seed >>> 0) || randomSeed();
     var now = Date.now();
     var problems = G.generateProblems({
-      unitKey: sel.unitKey, op: sel.op, carry: sel.carry, rem: sel.rem, seed: seed
+      unitKey: sel.unitKey, op: sel.op, carry: sel.carry, rem: sel.rem, form: sel.form, seed: seed
     });
     var sheet = {
       code: code,
@@ -171,6 +249,32 @@
     save();
   }
 
+  /**
+   * 문제지 삭제 — 이 기기 저장소에서 지우고, 지운 번호를 deletedSheets 에 남겨
+   * 다른 기기·구글 시트에서 다시 살아나지 않게 한다.
+   */
+  function deleteSheet(code) {
+    code = String(code || '').trim().toUpperCase();
+    if (!code || !state.sheets[code]) return false;
+    delete state.sheets[code];
+    if (!state.deletedSheets) state.deletedSheets = {};
+    state.deletedSheets[code] = Date.now();
+    if (state.parent.code === code) { state.parent.code = null; state.parent.draft = null; }
+    if (state.kid.code === code) {
+      var rest = listSheets();
+      state.kid.code = (state.parent.code && state.sheets[state.parent.code]) ? state.parent.code : (rest[0] ? rest[0].code : null);
+      state.kid.stage = state.kid.code ? kidStageFor(state.sheets[state.kid.code], state.kid.stage || 1) : 1;
+      state.kid.focus = (state.kid.stage - 1) * 10 + 1;
+      state.kid.field = 'q';
+    }
+    save();
+    return true;
+  }
+
+  function isDeleted(code) {
+    return !!(state.deletedSheets && state.deletedSheets[String(code || '').trim().toUpperCase()]);
+  }
+
   function recordCalendar(dk, stage, code) {
     var cur = state.calendar[dk];
     var next = cur ? { stage: Math.max(cur.stage || 0, stage), code: (cur.stage || 0) > stage ? cur.code : code, updatedAt: Date.now() }
@@ -236,8 +340,33 @@
   function mergeRemote(remote) {
     if (!remote || !remote.ok) return false;
     var changed = false;
+    if (!state.deletedSheets) state.deletedSheets = {};
+
+    /* 지운 문제지 — 다른 기기에서 지운 것도 이 기기에서 지운다 */
+    var rd = remote.deleted || null, pairs = [];
+    if (rd) {
+      if (Array.isArray(rd)) rd.forEach(function (x) { if (x && x.code) pairs.push([x.code, x.ts]); });
+      else Object.keys(rd).forEach(function (c) { pairs.push([c, rd[c]]); });
+    }
+    pairs.forEach(function (pr) {
+      var dcode = String(pr[0] || '').trim().toUpperCase();
+      if (!dcode) return;
+      var dts = Number(pr[1]) || Date.now();
+      if (dts > (state.deletedSheets[dcode] || 0)) { state.deletedSheets[dcode] = dts; changed = true; }
+      if (state.sheets[dcode]) { delete state.sheets[dcode]; changed = true; }
+    });
+    if (state.parent.code && !state.sheets[state.parent.code]) { state.parent.code = null; state.parent.draft = null; }
+    if (state.kid.code && !state.sheets[state.kid.code]) {
+      var rest = listSheets();
+      state.kid.code = (state.parent.code && state.sheets[state.parent.code]) ? state.parent.code : (rest[0] ? rest[0].code : null);
+      state.kid.stage = state.kid.code ? kidStageFor(state.sheets[state.kid.code], state.kid.stage || 1) : 1;
+      state.kid.focus = (state.kid.stage - 1) * 10 + 1;
+    }
+
     (remote.sheets || []).forEach(function (rs) {
       if (!rs || !rs.code) return;
+      if (isDeleted(rs.code)) return;   // 지운 문제지는 시트에서 다시 받아 오지 않는다
+      normalizeSheet(rs);
       var ls = state.sheets[rs.code];
       if (!ls || (rs.updatedAt || 0) > (ls.updatedAt || 0)) {
         // 원격 문제지가 더 새로우면 그대로 받는다. 로컬에만 있는 진행이 있으면 원격 우선.
@@ -273,11 +402,13 @@
     load: load, save: save, freshState: freshState,
     normalizeSel: normalizeSel, selKey: selKey,
     dateKey: dateKey, ymKey: ymKey, shortDate: shortDate, pad2: pad2,
+    toDate: toDate, dkOf: dkOf, msOf: msOf, normalizeSheet: normalizeSheet, healDates: healDates,
     randomSeed: randomSeed, nextCode: nextCode, createSheet: createSheet,
     findSheet: findSheet, listSheets: listSheets, findTodaySheet: findTodaySheet,
     stageOf: stageOf, unlockedStage: unlockedStage, kidStageFor: kidStageFor,
     touchSheet: touchSheet, recordCalendar: recordCalendar, addHistory: addHistory,
     sheetStatus: sheetStatus, mergeRemote: mergeRemote,
+    deleteSheet: deleteSheet, isDeleted: isDeleted,
     stage1PassDays: stage1PassDays, stage1Streak: stage1Streak
   };
 

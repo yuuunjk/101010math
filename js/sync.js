@@ -40,6 +40,7 @@
       action: 'sync',
       device: S.state.deviceId,
       sheets: Object.keys(S.state.sheets).map(function (k) { return S.state.sheets[k]; }),
+      deleted: S.state.deletedSheets || {},
       calendar: S.state.calendar,
       history: (S.state.history || []).slice(-200)
     }, extra || {});
