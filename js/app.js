@@ -110,7 +110,6 @@
     opts = opts || {};
     var sel = sheet.sel, u = C.unit(sel.unitKey);
     var kind = sheetKind(sheet);
-    var stamp = kind === 'k-div' ? '÷' : '10<sup>3</sup>';
     var bands = [1, 2, 3].map(function (stage) {
       var cells = sheet.problems.slice((stage - 1) * 10, stage * 10).map(function (p) {
         var body;
@@ -126,7 +125,7 @@
     var codeText = opts.codeText != null ? opts.codeText : sheet.code;
     return '<div class="sheet ' + kind + (opts.draft ? ' draft' : '') + '">' +
       '<div class="sh-top">' +
-        '<div class="sh-brand"><span class="sh-stamp">' + stamp + '</span><span class="nm">연산</span></div>' +
+        '<div class="sh-brand"><img class="sh-icon" src="icons/icon-192.png?v=3" width="40" height="40" alt="연산"><span class="nm">연산</span></div>' +
         '<div class="sh-vr"></div>' +
         '<div class="sh-mid"><div class="l1">' + esc(sel.grade + '학년 ' + sel.semester + ' | ' + unitName(sel.unitKey) + ' 단원') + '</div>' +
         '<div class="l2"><span class="tx">' + esc(C.typeFull(sel)) + '</span><span class="sh-tag">' + esc(u.fmt) + ' · 30문제</span></div></div>' +
@@ -167,7 +166,7 @@
       });
     });
     var g = $('[data-hdr="settings"]', hdr);
-    if (g) g.addEventListener('click', openSettings);
+    if (g) g.addEventListener('click', function () { requireLock(openSettings); });
   }
   /** 어디서 달력을 열었는지 기억 — 3일 연속 추천은 부모 모드에서 연 달력에만 보인다 */
   function openCalendar(from) {
@@ -1073,6 +1072,203 @@
     return true;
   }
 
+  /* ============================================================= LOCK */
+  /** 설정 잠금 — 비밀번호(4자리) 또는 패턴(3×3). 비상비번 1004는 화면에 안내하지 않는다. */
+  function lockCfg() {
+    var s = S.state.settings;
+    if (!s.lock || typeof s.lock !== 'object') s.lock = { type: 'pin', salt: '', h: '' };
+    if (s.lock.type !== 'pattern') s.lock.type = 'pin';
+    return s.lock;
+  }
+  function lockHash(salt, v) {
+    var str = String(salt || '') + '::' + String(v == null ? '' : v), h = 5381;
+    for (var i = 0; i < str.length; i++) h = (((h << 5) + h) ^ str.charCodeAt(i)) >>> 0;
+    return ('0000000' + h.toString(16)).slice(-8);
+  }
+  function lockCheck(v) {
+    var val = String(v == null ? '' : v);
+    if (val === '1004') return true;
+    var c = lockCfg();
+    if (!c.h) return false;
+    return lockHash(c.salt, val) === c.h;
+  }
+  function lockSave(type, value) {
+    var c = lockCfg();
+    c.type = type === 'pattern' ? 'pattern' : 'pin';
+    c.salt = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    c.h = lockHash(c.salt, value);
+    S.save();
+  }
+  function lockTypeLabel() { return lockCfg().type === 'pattern' ? '패턴' : '비밀번호'; }
+
+  function pinDots(n) {
+    var out = '';
+    for (var i = 1; i <= 4; i++) out += '<i class="' + (i <= n ? 'on' : '') + '"></i>';
+    return out;
+  }
+  function padKeys() {
+    var out = '';
+    for (var k = 1; k <= 9; k++) out += '<button class="kp" data-lk="' + k + '" type="button">' + k + '</button>';
+    out += '<button class="kp fn" data-lk="clear" type="button">전체지움</button>';
+    out += '<button class="kp" data-lk="0" type="button">0</button>';
+    out += '<button class="kp fn" data-lk="del" type="button">하나 지움</button>';
+    return out;
+  }
+  function lockHead(title) {
+    return '<div class="mh"><b>' + esc(title) + '</b><button class="mx" data-mx aria-label="닫기">✕</button></div>';
+  }
+
+  /** 비밀번호 4자리 화면 — 누른 숫자는 입력 칸에도 버튼에도 드러나지 않는다(점만) */
+  function askPin(title, sub, onValue) {
+    var buf = '';
+    var root = modalShell(lockHead(title) +
+      '<div class="mb lockp">' +
+        '<div class="lock-t">' + esc(sub) + '</div>' +
+        '<div class="dots" id="lkm-dots">' + pinDots(0) + '</div>' +
+        '<div class="lock-msg" id="lkm-msg"></div>' +
+        '<div class="pad">' + padKeys() + '</div>' +
+      '</div>');
+    ui.modal = { type: 'lock' };
+    var dots = $('#lkm-dots', root), msg = $('#lkm-msg', root);
+    function paint() { dots.innerHTML = pinDots(buf.length); }
+    $all('[data-lk]', root).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var k = b.getAttribute('data-lk');
+        if (k === 'clear') buf = '';
+        else if (k === 'del') buf = buf.slice(0, -1);
+        else if (buf.length < 4) buf += k;
+        paint();
+        if (buf.length === 4) {
+          var v = buf;
+          setTimeout(function () {
+            if (onValue(v) === false) { buf = ''; paint(); msg.textContent = '비밀번호가 맞지 않아요'; }
+          }, 90);
+        }
+      });
+    });
+  }
+
+  /** 패턴(3×3) 화면 — 이어서 그리거나 점을 차례로 눌러 [확인] */
+  function askPattern(title, sub, onValue, allowPin) {
+    var path = [];
+    var root = modalShell(lockHead(title) +
+      '<div class="mb lockp">' +
+        '<div class="lock-t">' + esc(sub) + '</div>' +
+        '<div class="pat" id="lkm-pat">' +
+          '<svg class="pat-svg" aria-hidden="true"><polyline id="lkm-line" points=""></polyline></svg>' +
+          '<div class="pat-g">' + [0, 1, 2, 3, 4, 5, 6, 7, 8].map(function (d) { return '<span class="pdot" data-d="' + d + '"></span>'; }).join('') + '</div>' +
+        '</div>' +
+        '<div class="lock-msg" id="lkm-msg"></div>' +
+        (allowPin ? '<button class="lock-alt" id="lkm-alt" type="button">숫자로 입력</button>' : '') +
+      '</div>');
+    ui.modal = { type: 'lock' };
+    var pat = $('#lkm-pat', root), line = $('#lkm-line', root), msg = $('#lkm-msg', root);
+    var dots = $all('.pdot', root), centers = [];
+    function measure() {
+      var pb = pat.getBoundingClientRect();
+      pat.setAttribute('viewBox', '0 0 ' + Math.max(1, Math.round(pb.width)) + ' ' + Math.max(1, Math.round(pb.height)));
+      centers = dots.map(function (d) {
+        var b = d.getBoundingClientRect();
+        return { x: b.left + b.width / 2 - pb.left, y: b.top + b.height / 2 - pb.top };
+      });
+    }
+    function draw(cur) {
+      var pts = path.map(function (i) { return centers[i] ? centers[i].x + ',' + centers[i].y : ''; }).filter(Boolean);
+      if (cur && centers.length) pts.push(cur.x + ',' + cur.y);
+      line.setAttribute('points', pts.join(' '));
+      dots.forEach(function (d, i) { d.classList.toggle('on', path.indexOf(i) >= 0); });
+    }
+    function reset() { path = []; draw(); msg.textContent = ''; }
+    function hit(x, y) {
+      var pb = pat.getBoundingClientRect(), px = x - pb.left, py = y - pb.top, best = -1, bd = 1e9;
+      centers.forEach(function (c, i) {
+        var dx = px - c.x, dy = py - c.y, d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = i; }
+      });
+      return bd <= 46 * 46 ? best : -1;
+    }
+    function add(i) { if (i >= 0 && path.indexOf(i) < 0) { path.push(i); draw(); } }
+    var dragging = false;
+    pat.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); dragging = true;
+      try { pat.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+      reset(); measure(); add(hit(e.clientX, e.clientY));
+    });
+    pat.addEventListener('pointermove', function (e) {
+      if (!dragging) return;
+      add(hit(e.clientX, e.clientY));
+      var pb = pat.getBoundingClientRect();
+      draw({ x: e.clientX - pb.left, y: e.clientY - pb.top });
+    });
+    function finish() {
+      if (!dragging) return;
+      dragging = false;
+      draw();
+      if (path.length >= 4) {
+        var v = path.join('-');
+        if (onValue(v) === false) { reset(); msg.textContent = '패턴이 맞지 않아요'; }
+      } else if (path.length) {
+        reset(); msg.textContent = '4개 이상 이어 주세요';
+      }
+    }
+    pat.addEventListener('pointerup', finish);
+    pat.addEventListener('pointercancel', finish);
+    if (allowPin) {
+      $('#lkm-alt', root).addEventListener('click', function () {
+        askPin(title, '비밀번호 4자리를 넣어 주세요', onValue);
+      });
+    }
+    setTimeout(measure, 0);
+  }
+
+  /** 잠금을 통과하면 onOk */
+  function requireLock(onOk) {
+    if (lockCfg().type === 'pattern') {
+      askPattern('설정 잠금', '패턴을 이어서 그려 주세요', function (v) {
+        if (!lockCheck(v)) return false;
+        onOk(); return true;
+      }, true);
+    } else {
+      askPin('설정 잠금', '비밀번호 4자리를 넣어 주세요', function (v) {
+        if (!lockCheck(v)) return false;
+        onOk(); return true;
+      });
+    }
+  }
+
+  function changePin() {
+    askPin('설정 잠금', '새 비밀번호 4자리를 넣어 주세요', function (v1) {
+      askPin('설정 잠금', '한 번 더 넣어 주세요', function (v2) {
+        if (v1 !== v2) {
+          toast('두 번이 달라요. 처음부터 다시 해 주세요.');
+          setTimeout(changePin, 500);
+          return true;
+        }
+        lockSave('pin', v1);
+        toast('설정 비밀번호를 바꿨어요.');
+        setTimeout(openSettings, 300);
+        return true;
+      });
+      return true;
+    });
+  }
+  function changePattern() {
+    askPattern('설정 잠금', '새 패턴을 그려 주세요 (4개 이상)', function (v1) {
+      askPattern('설정 잠금', '한 번 더 그려 주세요', function (v2) {
+        if (v1 !== v2) {
+          toast('두 번이 달라요. 처음부터 다시 해 주세요.');
+          setTimeout(changePattern, 500);
+          return true;
+        }
+        lockSave('pattern', v1);
+        toast('설정 패턴을 바꿨어요.');
+        setTimeout(openSettings, 300);
+        return true;
+      });
+      return true;
+    });
+  }
+
   function settingsStatusHTML() {
     var st = S.state.settings;
     if (st.lastSyncStatus && st.lastSyncStatus.indexOf('error:') === 0) {
@@ -1094,8 +1290,9 @@
       '<label class="field">동기화 비밀번호<input id="set-key" value="' + esc(st.syncKey || '1004') + '" autocomplete="off"></label>' +
       '<div class="row-btns"><button class="btn" id="btn-ping">연결 확인</button><button class="btn primary" id="btn-sync">지금 동기화</button></div>' +
       settingsStatusHTML() +
-      '<div class="help">스프레드시트 → <b>확장 프로그램 → Apps Script</b>에 <b>11math_apps-script</b> 전체를 붙여넣고, <b>배포 → 새 배포 → 웹 앱</b>(실행: 나 · 액세스: 모든 사용자)으로 배포한 주소를 넣어 주세요. 비밀번호 기본값은 <b>1004</b>예요.</div>' +
-      '<div class="verline"><span>텐텐텐 연산 챌린지 · 10·10·10 연산</span><b>v' + VERSION + '</b></div>' +
+      '<div class="sec-t">설정 잠금</div>' +
+      '<div class="lock-now">지금 잠금 · <b>' + lockTypeLabel() + '</b></div>' +
+      '<div class="row-btns"><button class="btn" id="lk-set-pin" type="button">비밀번호 바꾸기</button><button class="btn" id="lk-set-pat" type="button">패턴으로 바꾸기</button></div>' +
       '</div>';
     var root = modalShell(html);
     ui.modal = { type: 'settings' };
@@ -1121,6 +1318,8 @@
         statusEl.textContent = err.message || '연결하지 못했어요.';
       }
     });
+    $('#lk-set-pin', root).addEventListener('click', changePin);
+    $('#lk-set-pat', root).addEventListener('click', changePattern);
     $('#btn-sync', root).addEventListener('click', async function () {
       readInputs();
       var url = S.state.settings.syncUrl;
