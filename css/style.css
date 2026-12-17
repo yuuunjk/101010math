@@ -1248,7 +1248,7 @@ button.link:hover{color:var(--clay)}
 #parent .c-sheet .mat{flex:1 1 auto;height:auto;min-height:clamp(300px,46vh,640px)}
 #parent .c-lookup .lk{justify-content:flex-start;padding-top:2px}
 /* 하단 전체 폭 달력은 가운데 정렬해 한 덩어리로 보이게 */
-#parent .c-cal .mini-wrap{max-width:580px;margin:0 auto;justify-content:flex-start;gap:8px}
+#parent .c-cal .mini-wrap{width:100%;max-width:580px;margin:0 auto;align-self:center;justify-content:flex-start;gap:8px}
 #parent .c-cal .mini-sum{justify-content:center}
 @media (min-width:1240px){
   #parent .c-cal .mc{height:32px;font-size:11px}
