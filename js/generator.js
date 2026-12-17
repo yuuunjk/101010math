@@ -406,6 +406,13 @@
   }
 
   /* ============================================================ FRAC_ADDSUB */
+  /** 분수 부분이 기약분수가 되도록 분자를 고른다 (4/6 같은 표기를 내지 않는다) */
+  function coprimeNum(rng, d, lo) {
+    var cands = [];
+    for (var n = (lo || 1); n < d; n++) if (gcdOf(n, d) === 1) cands.push(n);
+    if (!cands.length) return 1;
+    return pick(rng, cands);
+  }
   function buildOperand(rng, kind, denMax, den) {
     var d = den || ri(rng, 2, Math.max(3, denMax || 12));
     if (kind === 'unit') return { whole: 0, n: 1, d: d, v: F(1, d) };
@@ -414,19 +421,39 @@
       return { whole: w0, n: 0, d: 1, v: F(w0, 1) };
     }
     if (kind === 'improper') {
-      var n1 = d + ri(rng, 1, d - 1);
+      var n1 = d + coprimeNum(rng, d, 1);
       return { whole: 0, n: n1, d: d, v: F(n1, d) };
     }
     if (kind === 'mixed') {
-      var w = ri(rng, 1, 3), n2 = ri(rng, 1, d - 1);
+      var w = ri(rng, 1, 3), n2 = coprimeNum(rng, d, 1);
       return { whole: w, n: n2, d: d, v: F(w * d + n2, d) };
     }
-    var n3 = ri(rng, 1, d - 1);
+    var n3 = coprimeNum(rng, d, 1);
     return { whole: 0, n: n3, d: d, v: F(n3, d) };
   }
 
   function gFracAddSub(rng, P, band) {
     var denMax = P.denMax || 12;
+    // 분수와 소수가 섞인 계산 — 분수를 소수로 바꾸어 더한다 (소수로 답)
+    if (P.mixedDec) {
+      for (var tm = 0; tm < 800; tm++) {
+        var dm = pick(rng, [2, 4, 5, 8, 10]);
+        var nm = coprimeNum(rng, dm, 1);
+        var pm = ri(rng, 1, 2);
+        var kInt = ri(rng, Math.pow(10, pm - 1) * 2, Math.pow(10, pm + 1) - 1);
+        var tot = fAdd(F(nm, dm), F(kInt, Math.pow(10, pm)));
+        // dm 이 2·5 의 곱이므로 분모는 1000 을 나눈다 — 소수 셋째 자리까지 정확
+        var scaled = tot.n * 1000 / tot.d;
+        if (Math.abs(scaled - Math.round(scaled)) > 1e-9) continue;
+        scaled = Math.round(scaled);
+        if (scaled <= 0 || scaled >= 100000) continue;
+        return {
+          k: 'h', e: nm + '/' + dm + ' + ' + placesStr(kInt, pm),
+          note: '분수를 소수로 바꾸어 계산해요', ans: numStr(scaled, 3), dec: 1
+        };
+      }
+      return null;
+    }
     for (var t = 0; t < 3000; t++) {
       var d1 = ri(rng, 2, denMax), d2 = d1;
       if (P.den === 'lcm') {
@@ -605,13 +632,11 @@
     pL = clamp(pL, 0, 3); pR = clamp(pR, 0, 3);
     var pMax = Math.max(pL, pR);
     var scale = Math.pow(10, pMax);
-    var lo = Math.pow(10, pMax - 1) * (pMax >= 1 ? 1 : 1);
     for (var t = 0; t < 3000; t++) {
-      var aI = ri(rng, Math.max(1, Math.round(1 * scale)), Math.round(99.9 * scale));
-      var bI = ri(rng, Math.max(1, Math.round(0.1 * scale)), Math.round(99.9 * scale));
-      // 자릿수 맞추기: 소수 자리 수가 스펙과 같도록 끝자리를 다듬는다
-      aI = Math.floor(aI / Math.pow(10, pMax - pL)) * Math.pow(10, pMax - pL);
-      bI = Math.floor(bI / Math.pow(10, pMax - pR)) * Math.pow(10, pMax - pR);
+      var aOwn = ri(rng, Math.pow(10, pL - 1) * 2, Math.pow(10, pL + 1) - 1);
+      var bOwn = ri(rng, Math.pow(10, pR - 1) * 2, Math.pow(10, pR + 1) - 1);
+      var aI = aOwn * Math.pow(10, pMax - pL);
+      var bI = bOwn * Math.pow(10, pMax - pR);
       var maxV = 999 * scale;
       var op = P.op === 'add' ? 'add' : (P.op === 'sub' ? 'sub' : (rng() < 0.5 ? 'add' : 'sub'));
       var res, cc;
@@ -632,7 +657,8 @@
           if (cc.count < sp2[0] || cc.count > sp2[1]) continue;
         }
       }
-      var e = numStr(aI, pMax) + (op === 'add' ? ' + ' : ' − ') + numStr(bI, pMax);
+      // 문제는 각 수의 소수 자리를 그대로 보여 준다 (1.5 + 0.25)
+      var e = placesStr(aOwn, pL) + (op === 'add' ? ' + ' : ' − ') + placesStr(bOwn, pR);
       return { k: 'h', e: e, ans: numStr(res, pMax), dec: 1 };
     }
     return null;
@@ -672,7 +698,7 @@
         var gt1 = Q >= Math.pow(10, pq);
         if (P.quotient === 'gt1' && !gt1) continue;
         if (P.quotient === 'lt1' && gt1) continue;
-        var e = numStr(dvdI, dvdPlaces) + ' ÷ ' + dvs;
+        var e = placesStr(dvdI, dvdPlaces) + ' ÷ ' + dvs;
         return { k: 'h', e: e, ans: numStr(Q, pq), dec: 1 };
       }
       return null;
@@ -896,6 +922,7 @@
   /* ================================================================ NUMTH */
   function josaNum(n, withPat, withoutPat) {
     var d = String(n).slice(-1);
+    if (withPat === '으로') return n + ('1245789'.indexOf(d) >= 0 ? '로' : '으로');
     return n + ('2459'.indexOf(d) >= 0 ? withoutPat : withPat);
   }
   function divisorsOf(n) {
@@ -1617,9 +1644,17 @@
     if (p.k === 'h') return p.e + (p.suf ? ' (' + p.suf + ')' : '');
     return '';
   }
+  function fracText(n, d) {
+    var r = reduceFrac(n, d);
+    n = r[0]; d = r[1];
+    if (d === 1) return String(n);
+    if (n < d) return n + '/' + d;
+    var w = Math.floor(n / d), rem = n - w * d;
+    return rem ? (w + ' ' + rem + '/' + d) : String(w);
+  }
   function answerOf(p) {
     if (p.k === 'dv') return { q: String(p.q), r: String(p.r == null ? 0 : p.r) };
-    if (p.fr) { var f = fracOf(p); return f[0] + '/' + f[1]; }
+    if (p.fr) { var f = fracOf(p); return fracText(f[0], f[1]); }
     return String(p.ans);
   }
   function normNum(s) {

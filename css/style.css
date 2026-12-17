@@ -1146,3 +1146,8 @@ button.link:hover{color:var(--clay)}
   #parent .opts3.pr button{flex:1}
   #parent .pager{flex-wrap:wrap}
 }
+
+/* 분수 답 칸은 대분수(2 1/3)까지 쓸 수 있게 넓게 */
+.sheet .hblank.frb{width:86px}
+.sheet.p3 .hblank{width:104px}
+.sheet.p3 .hblank.frb{width:132px}
