@@ -1,8 +1,8 @@
-/* 11math · 10·10·10 연산 v1.0.0
+/* 11math · 텐텐텐 연산 챌린지 v1.1.0
    앱 껍데기(HTML·CSS·JS·글꼴·아이콘)를 캐시하고, 화면(navigation)은 네트워크를 먼저 본다.
    → 새 버전을 올리면 다음에 열 때 바로 반영되고, 오프라인에서는 마지막 화면이 열린다.
    구글 시트 동기화(script.google.com 등 외부 POST)는 서비스 워커를 거치지 않는다. */
-const CACHE = '101010math-v1.0.0-r10';
+const CACHE = '101010math-v1.1.0-r1';
 const ASSETS = [
   './',
   './index.html',
@@ -37,6 +37,10 @@ self.addEventListener('activate', (e) => {
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
+});
+
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('fetch', (e) => {

@@ -57,6 +57,7 @@
     if (typeof s.seed === 'string') s.seed = Number(s.seed) || 0;
     if (s.sel && typeof s.sel.grade === 'string') s.sel.grade = Number(s.sel.grade) || 0;
     if (!Array.isArray(s.problems)) s.problems = [];
+    if (s.print !== '3') s.print = '1';
     return s;
   }
   /** 저장돼 있던 기록의 날짜·달력 키를 한 번 훑어 고친다 (NaN월 NaN일 방지) */
@@ -89,7 +90,7 @@
       v: 1,
       deviceId: 'dev-' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4),
       view: 'kid',
-      parent: { sel: normalizeSel(Object.assign({}, C.DEFAULT)), code: null, draft: null },
+      parent: { sel: normalizeSel(Object.assign({}, C.DEFAULT)), code: null, draft: null, print: '1', printBy: {} },
       kid: { code: null, stage: 1, focus: 1, field: 'q' },
       calMonth: '',
       settings: { syncUrl: '', syncKey: '1004', lastSyncAt: 0, lastSyncStatus: '' },
@@ -100,25 +101,30 @@
     };
   }
 
+  /** 선택 값 정리 — 예전(v1.0.0) 단원 key 는 새 스텝으로 옮긴다 */
   function normalizeSel(sel) {
-    var u = C.unit(sel.unitKey) || C.unit(C.DEFAULT.unitKey);
+    sel = sel || {};
+    var key = C.migrateKey(sel.unitKey);
+    var u = C.unit(key) || C.unit(C.DEFAULT.unitKey);
     var out = {
-      grade: sel.grade || u.grade,
-      semester: sel.semester || '1·2학기',
-      unitKey: u.key,
+      course: u.course || 'A',
+      grade: u.grade || 0,
+      semester: u.term || '',
+      area: sel.area || u.area || '',
+      unitKey: u.id || u.key,
       op: sel.op || u.def
     };
-    if (u.ops.indexOf(out.op) < 0) out.op = u.def;
-    out.carry = u.opt === 'carry' ? (sel.carry || 'with') : '';
-    out.rem = u.opt === 'rem' ? (sel.rem || 'mix') : '';
-    // 문제 형태(세로셈·가로셈·섞어서) — 가로·세로 둘 다 되는 연산 단원에만
+    if (!u.ops || u.ops.indexOf(out.op) < 0) out.op = u.def;
+    out.carry = '';
+    out.rem = '';
+    // 문제 형태(세로셈·가로셈·섞어서) — 가로·세로 둘 다 되는 연산 스텝에만
     out.form = (C.formAllowed && C.formAllowed(u)) ? (sel.form === 'h' || sel.form === 'mix' ? sel.form : 'v') : '';
     return out;
   }
 
   function selKey(sel) {
     sel = normalizeSel(sel);
-    return [sel.grade, sel.semester, sel.unitKey, sel.op, sel.carry, sel.rem, sel.form].join('|');
+    return [sel.course, sel.area, sel.grade, sel.semester, sel.unitKey, sel.op, sel.form].join('|');
   }
 
   var state = freshState();
@@ -174,7 +180,7 @@
     return prefix + (max + 1);
   }
 
-  function createSheet(sel, seed) {
+  function createSheet(sel, seed, print) {
     sel = normalizeSel(sel);
     var code = nextCode(sel);
     seed = (seed >>> 0) || randomSeed();
@@ -189,6 +195,7 @@
       updatedAt: now,
       sel: sel,
       seed: seed,
+      print: print === '3' ? '3' : '1',
       problems: problems,
       progress: { stages: {}, finalStage: 0 }
     };

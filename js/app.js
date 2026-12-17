@@ -1,12 +1,14 @@
-/* 11math · 10·10·10 연산 — 화면·이벤트·인쇄·동기화 설정
-   부모 모드(출력) ⇄ 어린이 모드(채점) 토글, 30문제 A4 1장, 1·2·3단계 채점, 연산 달력 */
+/* 11math · 텐텐텐 연산 챌린지 v1.1.0
+   - 부모 모드: 코스(학년·학기별 / 영역별) → 학년·학기 → 마당 → 스텝, 인쇄 구성 1장/3장
+   - 어린이 모드: 한 문제씩 크게 (1~10 번호 바 · 문제 카드 · 키패드) — 2026-12-18 확정 시안
+   - 문제지는 A4 1장(30문제) 또는 A4 3장(단계별 10문제씩) */
 (function () {
   'use strict';
 
   var M = window.M11, C = M.CURRICULUM, G = M.GEN, S = M.STORE, SY = M.SYNC;
-  var VERSION = '1.0.0';
+  var VERSION = '1.1.0';
 
-  var ui = { pop: null, modal: null, grave: null };
+  var ui = { pop: null, modal: null, printPage: 1 };
   /** 한 번 열어 둔 세션 상태 — 부모 모드 잠금을 이번에 한 번 통과했는지 */
   var session = { parentOk: false };
 
@@ -35,7 +37,7 @@
     if (!d) return '';
     return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
   }
-  function unitName(key) { var u = C.unit(key); return u ? u.name : ''; }
+  function unitName(key) { return C.unitName(key); }
 
   var toastTimer = null;
   function toast(msg, ms) {
@@ -123,13 +125,12 @@
   }
   function divHorizHTML(p, inline) {
     var ex = p.dvd + ' ÷ ' + p.dvs;
-    var blanks = '<span class="hblank"></span>' + (p.r > 0 ? '<span class="hdots">…</span><span class="hblank"></span>' : '');
+    var hasRem = (p.dec ? Number(p.r) > 0 : p.r > 0);
+    var blanks = '<span class="hblank"></span>' + (hasRem ? '<span class="hdots">…</span><span class="hblank"></span>' : '');
     if (inline) return '<span class="hexpr">' + ex + ' <span class="eq">=</span> ' + blanks + '</span>';
     return '<span class="hstack"><span class="hexpr">' + ex + '</span>' +
       '<span class="hblanks"><span class="eq">=</span>' + blanks + '</span></span>';
   }
-
-  /** 긴 문장 문제 — 인쇄지 한 칸에 한 줄로는 넘쳐 두 줄로 (문제 / = 빈칸) */
   function hLongHTML(p) {
     var blanks = '<span class="hblank"></span>' + (p.suf ? '<span class="hsuf">' + esc(p.suf) + '</span>' : '');
     return '<span class="hstack"><span class="hexpr">' + exprTokens(p.e) + '</span>' +
@@ -137,54 +138,84 @@
       (p.note ? '<span class="hnote">' + esc(p.note) + '</span>' : '');
   }
 
-  function renderSheetHTML(sheet, opts) {
-    opts = opts || {};
-    var sel = sheet.sel, u = C.unit(sel.unitKey);
-    var ufmt = C.fmtFor(sel, u);
+  /** 문제 하나의 몸통 — 1장·3장 인쇄지가 함께 쓴다 */
+  function problemBodyHTML(p, inline) {
+    if (p.k === 'dv') return (p.f === 'h' || p.dec) ? divHorizHTML(p, inline) : dvHTML(p);
+    if (p.k === 'v') return (p.f === 'h') ? arithHorizHTML(p, inline) : calcHTML(p);
+    var blank = '<span class="hblank' + (p.fr ? ' frb' : '') + '"></span>';
+    var suf = p.suf ? '<span class="hsuf">' + esc(p.suf) + '</span>' : '';
+    if (p.two) return hLongHTML(p);
+    return '<span class="hexpr">' + exprTokens(p.e) + ' <span class="eq">=</span> ' + blank + suf + '</span>' +
+      (p.note ? '<span class="hnote">' + esc(p.note) + '</span>' : '');
+  }
+
+  function sheetTopHTML(sheet, opts) {
+    var sel = sheet.sel;
+    var ufmt = C.fmtFor(sel, C.unit(sel.unitKey));
+    var codeText = opts.codeText != null ? opts.codeText : sheet.code;
+    var pageTag = opts.mode === '3' ? ' · ' + opts.page + '/3쪽' : '';
+    return '<div class="sh-top">' +
+      '<div class="sh-brand"><img class="sh-icon" src="icons/icon-192.png?v=3" width="40" height="40" alt="연산"><span class="nm">연산</span></div>' +
+      '<div class="sh-vr"></div>' +
+      '<div class="sh-mid"><div class="l1">' + esc(C.selLabel(sel) + ' | ' + unitName(sel.unitKey)) + '</div>' +
+      '<div class="l2"><span class="tx">' + esc(C.typeFull(sel)) + '</span><span class="sh-tag">' + esc(ufmt) + ' · 30문제' + pageTag + '</span></div></div>' +
+      '<div class="sh-no"><div class="k">문제번호</div><div class="v">' + esc(codeText) + '</div></div>' +
+      '</div>' +
+      '<div class="sh-hair"></div>';
+  }
+
+  /** A4 1장 — 3단계 × 10문제 */
+  function renderPage1(sheet, opts) {
     var kind = sheetKind(sheet);
     var inline = (kind === 'k-horiz');
     var bands = [1, 2, 3].map(function (stage) {
       var cells = sheet.problems.slice((stage - 1) * 10, stage * 10).map(function (p) {
-        var body;
-        if (p.k === 'dv') body = (p.f === 'h') ? divHorizHTML(p, inline) : dvHTML(p);
-        else if (p.k === 'v') body = (p.f === 'h') ? arithHorizHTML(p, inline) : calcHTML(p);
-        else if (p.fr) body = '<span class="hexpr">' + exprTokens(p.e) + ' <span class="eq">=</span></span>';
-        else if (p.two) body = hLongHTML(p);
-        else body = '<span class="hexpr">' + exprTokens(p.e) + ' <span class="eq">=</span> <span class="hblank"></span>' + (p.suf ? '<span class="hsuf">' + esc(p.suf) + '</span>' : '') + '</span>' +
-          (p.note ? '<span class="hnote">' + esc(p.note) + '</span>' : '');
-        return '<div class="pc"><span class="pn">(' + p.no + ')</span><div class="pb">' + body + '</div></div>';
+        return '<div class="pc"><span class="pn">(' + p.no + ')</span><div class="pb">' + problemBodyHTML(p, inline) + '</div></div>';
       }).join('');
       return '<div class="band"><div class="band-h"><b>' + stage + '단계</b>' +
         '<span class="hit"><span class="hl">맞은 개수</span><span class="hbl"></span><span class="hmax">/ 10</span></span>' +
         '</div><div class="band-g">' + cells + '</div></div>';
     }).join('');
-    var codeText = opts.codeText != null ? opts.codeText : sheet.code;
     return '<div class="sheet ' + kind + (opts.draft ? ' draft' : '') + '">' +
-      '<div class="sh-top">' +
-        '<div class="sh-brand"><img class="sh-icon" src="icons/icon-192.png?v=3" width="40" height="40" alt="연산"><span class="nm">연산</span></div>' +
-        '<div class="sh-vr"></div>' +
-        '<div class="sh-mid"><div class="l1">' + esc(sel.grade + '학년 ' + sel.semester + ' | ' + unitName(sel.unitKey) + ' 단원') + '</div>' +
-        '<div class="l2"><span class="tx">' + esc(C.typeFull(sel)) + '</span><span class="sh-tag">' + esc(ufmt) + ' · 30문제</span></div></div>' +
-        '<div class="sh-no"><div class="k">문제번호</div><div class="v">' + esc(codeText) + '</div></div>' +
-      '</div>' +
-      '<div class="sh-hair"></div>' +
+      sheetTopHTML(sheet, opts) +
       '<div class="bands">' + bands + '</div>' +
       '</div>';
+  }
+
+  /** A4 3장 — 한 쪽에 한 단계(10문제), 문제 아래 넉넉한 손글씨 자리 */
+  function renderPage3(sheet, page, opts) {
+    var stage = page;
+    var probs = sheet.problems.slice((stage - 1) * 10, stage * 10);
+    var cells = probs.map(function (p) {
+      return '<div class="pc"><span class="pn">(' + p.no + ')</span><div class="pb">' + problemBodyHTML(p, true) + '</div>' +
+        '<div class="work-space"></div></div>';
+    }).join('');
+    return '<div class="sheet p3">' + sheetTopHTML(sheet, { codeText: opts.codeText, mode: '3', page: page, draft: opts.draft }) +
+      '<div class="band one"><div class="band-h"><b>' + stage + '단계</b><span class="bnote">' + (stage - 1) * 10 + 1 + '~' + stage * 10 + '번</span>' +
+      '<span class="hit"><span class="hl">맞은 개수</span><span class="hbl"></span><span class="hmax">/ 10</span></span>' +
+      '</div><div class="band-g p3g">' + cells + '</div></div></div>';
+  }
+
+  function renderSheetHTML(sheet, opts) {
+    opts = opts || {};
+    if (opts.mode === '3') return renderPage3(sheet, opts.page || 1, opts);
+    return renderPage1(sheet, opts);
   }
 
   /* ------------------------------------------------------------ header */
   function headerHTML() {
     var st = S.state, sel = st.parent.sel, view = st.view;
     var crumb;
-    if (view === 'kid') crumb = '<div class="mode-lb">🧒 어린이 모드 <span>— 답을 쓰고 채점해요</span></div>';
+    if (view === 'kid') crumb = '<div class="mode-lb">🧒 어린이 모드 <span>— 한 문제씩 풀고 채점해요</span></div>';
     else if (view === 'calendar') crumb = '<div class="crumb">연산 달력 · 그날 끝난 단계 기록</div>';
-    else crumb = '<div class="crumb">' + esc(sel.grade + '학년 ' + sel.semester + ' · ' + unitName(sel.unitKey) + ' · ' + C.typeShort(sel)) + '</div>';
+    else crumb = '<div class="crumb">' + esc(C.selLabel(sel) + ' · ' + unitName(sel.unitKey) + ' · ' + C.typeShort(sel)) + '</div>';
     var pOn = view !== 'kid', kOn = view === 'kid';
     return '<div class="brand">' +
-      '<div class="t"><b>텐텐텐 연산 챌린지</b><span>10·10·10 연산 · 하루 10분 · A4 1장 30문제</span></div></div>' +
+      '<div class="t"><b>텐텐텐 연산 챌린지</b><span>10·10·10 연산 · 하루 10분 · A4 30문제</span></div></div>' +
       '<div class="sep"></div>' + crumb + '<div class="spacer"></div>' +
       '<div class="date">' + fmtDateLong(new Date()) + '</div>' +
       '<span class="ver-chip">v' + VERSION + '</span>' +
+      '<button class="hbtn" data-hdr="refresh" title="새로고침 (새 버전 받기)" aria-label="새로고침">🔄</button>' +
       '<button class="hbtn" data-hdr="settings" title="설정" aria-label="설정">⚙️</button>' +
       '<div class="msw" role="tablist" aria-label="모드 전환">' +
       '<button class="seg ' + (pOn ? 'on' : '') + '" data-mode="parent" role="tab" aria-selected="' + pOn + '"><span class="em">👩</span><span class="long">부모 모드 <em>(출력)</em></span><span class="short">부모</span></button>' +
@@ -203,17 +234,43 @@
     });
     var g = $('[data-hdr="settings"]', hdr);
     if (g) g.addEventListener('click', function () {
-      // 부모 모드 잠금을 통과해 들어온 상태라면 설정은 한 번 더 묻지 않는다
       if (S.state.view === 'parent' && session.parentOk) { openSettings(); return; }
       requireLock(openSettings);
     });
+    var r = $('[data-hdr="refresh"]', hdr);
+    if (r) r.addEventListener('click', refreshApp);
   }
-  /** 어디서 달력을 열었는지 기억 — 3일 연속 추천은 부모 모드에서 연 달력에만 보인다 */
+
+  /** 새로고침 — 시트 동기화 → 서비스워커 갱신 → 캐시 비우기 → 새로 열기 */
+  async function refreshApp() {
+    var btn = $('[data-hdr="refresh"]');
+    if (btn) { btn.disabled = true; btn.classList.add('spin'); }
+    toast('새 버전을 확인하는 중…', 1500);
+    try {
+      if (SY.configured()) { try { await SY.syncNow(); } catch (e) { /* 동기화가 안 돼도 새로고침은 한다 */ } }
+    } catch (e) { /* noop */ }
+    try {
+      if ('serviceWorker' in navigator) {
+        var reg = await navigator.serviceWorker.getRegistration();
+        if (reg) {
+          try { await reg.update(); } catch (e) { /* noop */ }
+          if (reg.waiting) { try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (e) { /* noop */ } }
+        }
+      }
+      if (window.caches && caches.keys) {
+        var keys = await caches.keys();
+        await Promise.all(keys.map(function (k) { return caches.delete(k); }));
+      }
+    } catch (e) { /* noop */ }
+    toast('새로 불러오는 중…', 1200);
+    setTimeout(function () { location.reload(); }, 160);
+  }
+
   function openCalendar(from) {
     var st = S.state;
     st.calFrom = from;
     st.calMonth = S.ymKey(new Date());
-    setView('calendar');   // 잠금 확인은 setView 가 한다
+    setView('calendar');
   }
   /** 부모 화면(부모 모드·연산 달력)은 잠금을 통과해야 열린다. 어린이 모드로 나가는 건 잠금 없음. */
   function setView(view) {
@@ -225,7 +282,6 @@
   }
   function setViewNow(view) {
     var st = S.state;
-    // 어린이 모드로 나가면 부모 화면은 다시 잠긴다 — 들어올 때마다 비번/패턴
     if (view === 'kid') session.parentOk = false;
     if (view === 'kid') {
       if (!st.kid.code || !st.sheets[st.kid.code]) {
@@ -244,6 +300,21 @@
   }
 
   /* ============================================================ PARENT */
+  function printMode() {
+    var st = S.state;
+    var sel = st.parent.sel;
+    var by = (st.parent.printBy || {})[sel.unitKey];
+    return by === '3' || by === '1' ? by : C.recommendPrint(C.unit(sel.unitKey));
+  }
+  function setPrintMode(mode) {
+    var st = S.state;
+    if (!st.parent.printBy) st.parent.printBy = {};
+    st.parent.printBy[st.parent.sel.unitKey] = mode;
+    st.parent.print = mode;
+    S.save();
+    render();
+  }
+
   function resolveParent() {
     var st = S.state, sel = S.normalizeSel(st.parent.sel);
     st.parent.sel = sel;
@@ -266,7 +337,7 @@
   }
   function commitDraft(res) {
     if (res.sheet) return res.sheet;
-    var sheet = S.createSheet(res.sel, res.seed);
+    var sheet = S.createSheet(res.sel, res.seed, printMode());
     var st = S.state;
     st.parent.code = sheet.code;
     st.parent.draft = null;
@@ -296,15 +367,32 @@
         return '<button data-pick="semester:' + s + '" class="' + (s === sel.semester ? 'on' : '') + '">' + s + '</button>';
       }).join('');
     } else if (kind === 'unit') {
-      out = C.unitsFor(sel.grade, sel.semester).map(function (u) {
-        return '<button data-pick="unit:' + u.key + '" class="' + (u.key === sel.unitKey ? 'on' : '') + '">' + esc(u.name) + '<em>' + (u.term === 'both' ? '1·2학기' : u.term) + '</em></button>';
+      out = C.unitsOf('A', sel.grade, sel.semester).map(function (g) {
+        return '<button data-pick="unit:' + esc(g.name) + '" class="' + (g.name === unitName(sel.unitKey) ? 'on' : '') + '">' + esc(g.name) +
+          '<em>' + g.steps.length + '스텝</em></button>';
+      }).join('');
+    } else if (kind === 'step') {
+      var list = C.stepsOfUnit('A', sel.grade, sel.semester, '', unitName(sel.unitKey));
+      out = list.map(function (st) {
+        return '<button data-pick="step:' + st.id + '" class="' + (st.id === sel.unitKey ? 'on' : '') + '">' +
+          '<span class="sp">' + st.seq + '. ' + esc(st.title) + '</span></button>';
+      }).join('');
+    } else if (kind === 'area') {
+      out = C.AREAS.map(function (a) {
+        return '<button data-pick="area:' + esc(a) + '" class="' + (a === sel.area ? 'on' : '') + '">' + esc(a) + '</button>';
+      }).join('');
+    } else if (kind === 'stepB') {
+      var listB = C.stepsOfUnit('B', 0, '', sel.area, sel.area);
+      out = listB.map(function (st) {
+        return '<button data-pick="step:' + st.id + '" class="' + (st.id === sel.unitKey ? 'on' : '') + '">' +
+          '<span class="sp">' + st.seq + '. ' + esc(st.title) + '</span></button>';
       }).join('');
     }
     return out;
   }
-  function selBox(kind, label, value) {
+  function selBox(kind, label, value, cls) {
     var open = ui.pop === kind;
-    return '<div class="sel"><button class="sel-btn" data-pop="' + kind + '" aria-expanded="' + (open ? 'true' : 'false') + '"><span>' + label + '</span><b>' + esc(value) + '</b><i></i></button>' +
+    return '<div class="sel ' + (cls || '') + '"><button class="sel-btn" data-pop="' + kind + '" aria-expanded="' + (open ? 'true' : 'false') + '"><span>' + label + '</span><b>' + esc(value) + '</b><i></i></button>' +
       (open ? '<div class="sel-pop">' + popItems(kind) + '</div>' : '') + '</div>';
   }
 
@@ -335,7 +423,6 @@
     });
   }
 
-  /* 삭제 버튼 — 목록 줄 오른쪽의 작은 휴지통 */
   var TRASH_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" focusable="false">' +
     '<path d="M4.5 7h15M9.5 7V5.2h5V7M7.2 7l.9 11.3h7.8L16.8 7" fill="none" stroke="currentColor" ' +
     'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.4 10.4v5M13.6 10.4v5" ' +
@@ -352,7 +439,7 @@
     return list.map(function (s) {
       var stt = S.sheetStatus(s);
       var cur = (s.code === S.state.parent.code) && S.selKey(s.sel) === curKey;
-      return '<li data-sheet="' + s.code + '" class="' + (cur ? 'cur' : '') + '"><b>' + s.code + '</b><span class="sub">' + dateLabel(s.date) + ' · A4 1장</span><span class="r ' + (stt.ok ? 'ok' : '') + '">' + stt.text + '</span>' + delBtnHTML(s.code) + '</li>';
+      return '<li data-sheet="' + s.code + '" class="' + (cur ? 'cur' : '') + '"><b>' + s.code + '</b><span class="sub">' + dateLabel(s.date) + ' · A4 ' + (s.print === '3' ? '3장' : '1장') + '</span><span class="r ' + (stt.ok ? 'ok' : '') + '">' + stt.text + '</span>' + delBtnHTML(s.code) + '</li>';
     }).join('');
   }
 
@@ -394,33 +481,32 @@
       '<span class="lg"><i style="background:#C08260"></i>3단계 ' + counts[3] + '일</span></div></div>';
   }
 
+  function stepNavHTML() {
+    var sel = S.state.parent.sel;
+    var nav = C.navOf(sel);
+    var pct = nav.total ? Math.round(nav.index / nav.total * 100) : 0;
+    return '<div class="stepnav">' +
+      '<button class="sn-b" data-action="prev-step" aria-label="이전 스텝"' + (nav.prev ? '' : ' disabled') + '>‹</button>' +
+      '<div class="sn-t"><b>' + nav.index + '</b> / ' + nav.total + ' 스텝<span class="sn-bar"><i style="width:' + pct + '%"></i></span></div>' +
+      '<button class="sn-b" data-action="next-step" aria-label="다음 스텝"' + (nav.next ? '' : ' disabled') + '>›</button>' +
+      '</div>';
+  }
+
   function parentHTML() {
     var st = S.state, sel = st.parent.sel, u = C.unit(sel.unitKey);
     var info = resolveParent();
     var probs = info.problems;
+    var isB = sel.course === 'B';
     var tags = [];
     var ot = C.optTag(sel);
     if (ot) tags.push('<span class="tag">' + esc(ot) + '</span>');
     tags.push('<span class="tag gray">' + esc(C.fmtFor(sel, u)) + '</span>');
+    tags.push('<span class="tag gray">' + esc(unitName(sel.unitKey)) + '</span>');
+
     var chips = C.chipsFor(u).map(function (ch) {
       var on = sel.op === ch.key;
-      var allowed = u.ops.indexOf(ch.key) >= 0;
-      return '<button class="ch ' + (on ? 'on' : (allowed ? '' : 'off')) + '" data-chip="' + ch.key + '" ' + (allowed ? '' : 'disabled aria-disabled="true"') + '>' + ch.label + '</button>';
+      return '<button class="ch ' + (on ? 'on' : '') + '" data-chip="' + ch.key + '">' + ch.label + '</button>';
     }).join('');
-    var optRow = '';
-    if (u.opt === 'carry') {
-      var cm = S.normalizeSel(sel).carry || 'with';
-      optRow = '<div class="sw-row"><span class="sw-lb">받아올림·내림</span><div class="opts3">' +
-        [['with', '포함'], ['mix', '섞어서'], ['none', '미포함']].map(function (o) {
-          return '<button data-opt="carry:' + o[0] + '" class="' + (cm === o[0] ? 'on' : '') + '">' + o[1] + '</button>';
-        }).join('') + '</div></div>';
-    } else if (u.opt === 'rem') {
-      var rm = S.normalizeSel(sel).rem || 'mix';
-      optRow = '<div class="sw-row"><span class="sw-lb">나머지</span><div class="opts3">' +
-        [['mix', '섞어서'], ['with', '있음'], ['none', '없음']].map(function (o) {
-          return '<button data-opt="rem:' + o[0] + '" class="' + (rm === o[0] ? 'on' : '') + '">' + o[1] + '</button>';
-        }).join('') + '</div></div>';
-    }
 
     var formRow = '';
     if (C.formAllowed(u)) {
@@ -430,39 +516,70 @@
           return '<button data-form="' + o[0] + '" class="' + (fm === o[0] ? 'on' : '') + '">' + o[1] + '</button>';
         }).join('') + '</div></div>';
     }
-    var pickEm = C.formAllowed(u) ? '세로셈·가로셈·섞어서'
-      : (u.opt === 'rem' ? '나눗셈은 세로셈으로' : (u.opt === 'carry' ? '받아올림·내림을 골라서' : '단원에 맞는 연산만'));
+
+    var selRows;
+    if (isB) {
+      selRows = '<div class="sels2 one">' +
+        selBox('area', '영역', sel.area || '', 'full') +
+        '</div><div class="sels2 one">' +
+        selBox('stepB', '스텝', (u && u.seq ? u.seq + '. ' : '') + C.typeShort(sel), 'full') +
+        '</div>';
+    } else {
+      selRows = '<div class="sels2">' +
+        selBox('grade', '학년', sel.grade + '학년') +
+        selBox('semester', '학기', sel.semester) +
+        '</div><div class="sels2 one">' +
+        selBox('unit', '단원', unitName(sel.unitKey), 'full') +
+        '</div><div class="sels2 one">' +
+        selBox('step', '스텝', (u && u.seq ? u.seq + '. ' : '') + C.typeShort(sel), 'full') +
+        '</div>';
+    }
+    var courseTabs = '<div class="ctabs">' + C.COURSES.map(function (c) {
+      return '<button class="ct ' + (sel.course === c.key ? 'on' : '') + '" data-course="' + c.key + '">' + c.label + '</button>';
+    }).join('') + '</div>';
 
     var stages = planStages(info.sheet).map(function (s) {
       return '<li class="' + s.cls + '"><span class="sn">' + s.n + '단계</span><div><b>' + s.no + '</b><em>10문제</em></div><span class="ss">' + s.status + '</span></li>';
     }).join('');
 
-    var sheetTags = '<span class="tag">30문제</span><span class="tag gray">1·2·3단계</span>' + (ot ? '<span class="tag gray">' + esc(ot) + '</span>' : '');
+    var pm = printMode();
+    var pmSheet = pm;
+    var printRow = '<div class="pr-row"><span class="pr-lb">인쇄 구성</span><div class="opts3 pr">' +
+      [['1', '1장 (30문제)'], ['3', '3장 (10문제씩)']].map(function (o) {
+        return '<button data-print="' + o[0] + '" class="' + (pmSheet === o[0] ? 'on' : '') + '">' + o[1] + '</button>';
+      }).join('') + '</div></div>' +
+      '<div class="pr-hint">' + (pmSheet === '3' ? '한 쪽에 10문제 · 문제마다 손글씨 풀이 자리가 넉넉해요' : 'A4 한 장에 30문제 · 1·2·3단계') + '</div>';
+
+    var draftSheet = { code: info.code, sel: info.sel, problems: probs, print: pmSheet };
+    var pages = pmSheet === '3' ? 3 : 1;
+    var page = Math.min(Math.max(1, ui.printPage || 1), pages);
+    var sheetPreview = renderSheetHTML(draftSheet, { codeText: info.code, draft: info.draft, mode: pmSheet, page: page });
+    var pager = pmSheet === '3'
+      ? '<div class="pager" role="tablist" aria-label="3장 미리보기 쪽">' + [1, 2, 3].map(function (n) {
+        return '<button class="pg ' + (n === page ? 'on' : '') + '" data-page="' + n + '" role="tab" aria-selected="' + (n === page) + '">' + n + '쪽</button>';
+      }).join('') + '<span class="pg-hint">' + page + '단계 ' + ((page - 1) * 10 + 1) + '~' + page * 10 + '번</span></div>'
+      : '';
+    var sheetTags = '<span class="tag">30문제</span><span class="tag gray">' + (pmSheet === '3' ? 'A4 3장' : 'A4 1장') + '</span>' + (ot ? '<span class="tag gray">' + esc(ot) + '</span>' : '');
     var madeLbl = info.sheet ? timeLabel(info.sheet.createdAt) : '';
     var footLeft = info.sheet ? ((madeLbl ? '생성 ' + madeLbl + ' · ' : '') + '10문제씩 3단계')
       : '아직 저장 전 · 새 30문제 만들기 또는 출력을 누르면 문제번호가 발급돼요';
-    var draftSheet = {
-      code: info.code, sel: info.sel, problems: probs
-    };
-    var sheetPreview = renderSheetHTML(draftSheet, { codeText: info.code, draft: info.draft });
 
     return '<div id="parent" class="view">' +
       '<div class="main">' +
         '<div class="col-l">' +
           '<div class="card c-stage">' +
             '<div class="top"><span class="lab">오늘의 연산</span><button class="link" data-action="open-list">단계 바꾸기 ›</button></div>' +
-            '<div class="lb">' + esc(sel.grade + '학년 ' + sel.semester + ' · ' + unitName(sel.unitKey) + ' 단원 대비') + '</div>' +
+            courseTabs +
             '<div class="ti">' + esc(C.typeFull(sel)) + '</div>' +
             '<div class="tags">' + tags.join('') + '</div>' +
-            '<div class="sels">' + selBox('grade', '학년', sel.grade + '학년') + selBox('semester', '학기', sel.semester) + selBox('unit', '단원', unitName(sel.unitKey)) + '</div>' +
+            selRows +
+            stepNavHTML() +
+            (chips ? '<div class="pick-h"><span>연산 유형</span><em>고른 스텝 안에서</em></div><div class="chips6">' + chips + '</div>' : '') +
+            formRow +
             '<div data-streak-slot>' + streakHTML('parent') + '</div>' +
           '</div>' +
-          '<div class="card c-type">' +
-            '<div class="pick-h"><span>연산 유형</span><em>' + esc(pickEm) + '</em></div>' +
-            '<div class="chips6">' + chips + '</div>' + optRow + formRow +
-          '</div>' +
           '<div class="card c-plan">' +
-            '<div class="top"><span class="lab">A4 1장 = 30문제</span><span class="link">하루 최대 3단계</span></div>' +
+            '<div class="top"><span class="lab">' + (pmSheet === '3' ? 'A4 3장 = 30문제' : 'A4 1장 = 30문제') + '</span><span class="link">하루 최대 3단계</span></div>' +
             '<ul class="stages">' + stages + '</ul>' +
             '<div class="note"><b>1단계를 다 맞히면 오늘 연산 끝!</b> 2·3단계 20문제는 안 풀어도 돼요</div>' +
             '<button class="btn primary" data-action="new-sheet">새 30문제 만들기</button>' +
@@ -471,11 +588,12 @@
         '<div class="col-r">' +
           '<div class="card c-sheet">' +
             '<div class="sh-head"><div class="lft">' +
-              '<div class="lab">오늘의 문제지 · A4 1장</div>' +
+              '<div class="lab">오늘의 문제지 · ' + (pmSheet === '3' ? 'A4 3장' : 'A4 1장') + '</div>' +
               '<div class="no' + (info.draft ? ' draft' : '') + '">' + esc(info.code) + '</div>' +
               '<div class="chips">' + sheetTags + '</div>' +
-            '</div><button class="btn primary" data-action="print">🖨️ A4 1장(30문제) 출력</button></div>' +
-            '<div class="mat"><div class="paper-wrap">' + sheetPreview + '</div></div>' +
+            '</div><button class="btn primary" data-action="print">🖨️ A4 ' + (pmSheet === '3' ? '3장(10문제씩)' : '1장(30문제)') + ' 출력</button></div>' +
+            printRow +
+            '<div class="mat">' + pager + '<div class="paper-wrap">' + sheetPreview + '</div></div>' +
             '<div class="sh-footbar"><span>' + esc(footLeft) + '</span><span>어린이 모드에 문제번호를 넣으면 1단계부터 채점해요</span></div>' +
           '</div>' +
           '<div class="col-rs">' +
@@ -489,7 +607,7 @@
               miniCalHTML() +
             '</div>' +
             '<div class="card c-side grow">' +
-              '<div class="side-h"><span class="lab">문제번호로 채점</span><span class="link">A4 1장</span></div>' +
+              '<div class="side-h"><span class="lab">문제번호로 채점</span><span class="link">A4 ' + (pmSheet === '3' ? '3장' : '1장') + '</span></div>' +
               '<div class="lk">' +
                 '<div class="lk-f"><input class="lk-in" id="lk-in" value="' + esc(info.sheet ? info.sheet.code : '') + '" placeholder="예: 261217-A1" autocomplete="off" spellcheck="false"><button class="lk-b" data-action="lookup">확인</button></div>' +
                 '<div class="lk-t">문제지 오른쪽 위 번호를 넣으면 같은 30문제가 떠서 1단계 답만 입력하면 돼요.</div>' +
@@ -502,7 +620,6 @@
     '</div>';
   }
 
-  /* 1단계 3일 연속 통과 — 부모 모드·연산 달력에서만, 조용하게 */
   function streakHTML(mode) {
     if (mode === 'cal' && S.state.calFrom === 'kid') return '';
     var sel = S.state.parent.sel;
@@ -512,58 +629,80 @@
     var wrap = mode === 'cal' ? ' rec-cal' : '';
     if (n >= 3 && nx) {
       return '<div class="rec' + wrap + '">' +
-        '<div class="tx"><b>현재 단원 1단계 ' + n + '일 연속 통과!</b>' +
-        '<span>다음 단원(' + esc(unitName(nx.unitKey)) + ')으로 넘어갈까요?</span></div>' +
-        '<button class="btn rec-b" data-action="next-unit">다음 단원으로 넘어가기</button>' +
+        '<div class="tx"><b>현재 스텝 1단계 ' + n + '일 연속 통과!</b>' +
+        '<span>다음 스텝(' + esc(C.typeShort(nx)) + ')으로 넘어갈까요?</span></div>' +
+        '<button class="btn rec-b" data-action="next-unit">다음 스텝으로</button>' +
         '</div>';
     }
-    return '<div class="rec-lite' + wrap + '">1단계 연속 ' + n + '일째 통과' + (n >= 3 && !nx ? ' · 이 단원이 마지막이에요' : '') + '</div>';
+    return '<div class="rec-lite' + wrap + '">1단계 연속 ' + n + '일째 통과' + (n >= 3 && !nx ? ' · 이 코스가 마지막이에요' : '') + '</div>';
   }
   function bindStreak(root) {
     $all('[data-action="next-unit"]', root).forEach(function (b) {
       b.addEventListener('click', gotoNextUnit);
     });
-    // 넓은 화면(≥1240)은 왼쪽 열에 자리가 없어 추천을 오른쪽 열 위로 옮긴다
     var slot = $('[data-streak-slot]', root), home = $('[data-streak-home]', root);
     if (slot && home && slot.children.length && window.matchMedia && window.matchMedia('(min-width:1240px)').matches) home.appendChild(slot);
   }
   function gotoNextUnit() {
     var st = S.state;
     var nx = C.nextSel(st.parent.sel);
-    if (!nx) { toast('이 단원이 마지막 단원이에요.'); return; }
-    var nm = unitName(nx.unitKey);
+    if (!nx) { toast('이 코스가 마지막 스텝이에요.'); return; }
+    var nm = C.typeShort(nx);
     st.parent.sel = S.normalizeSel(nx);
     st.parent.code = null;
     st.parent.draft = null;
     ui.pop = null;
     S.save();
     render();
-    toast(nm + ' 단원으로 넘어갔어요. 새 문제를 만들면 시작해요.');
+    toast(nm + ' 스텝으로 넘어갔어요. 새 문제를 만들면 시작해요.');
   }
 
   function applySelChange(patch) {
     var st = S.state, sel = st.parent.sel, next;
-    if (patch.grade != null) next = C.defaultsFor(patch.grade, sel.semester, null, null);
-    else if (patch.semester != null) next = C.defaultsFor(sel.grade, patch.semester, sel.unitKey, sel);
-    else next = C.defaultsFor(sel.grade, sel.semester, patch.unitKey, sel);
+    if (patch.course != null) {
+      if (patch.course === 'B') {
+        var area = sel.area || C.AREAS[0];
+        next = C.defaultsForArea(area, sel);
+      } else {
+        next = C.defaultsFor(sel.grade || 3, sel.semester || '1학기', sel.unitKey, sel);
+      }
+    } else if (patch.grade != null) {
+      next = C.defaultsFor(patch.grade, sel.semester === '1·2학기' ? '1학기' : sel.semester, null, null);
+    } else if (patch.semester != null) {
+      next = C.defaultsFor(sel.grade, patch.semester, sel.unitKey, sel);
+    } else if (patch.unit != null) {
+      var list = C.stepsOfUnit('A', sel.grade, sel.semester, '', patch.unit);
+      next = list.length ? C.selFor(list[0], sel) : sel;
+    } else if (patch.area != null) {
+      next = C.defaultsForArea(patch.area, sel);
+    } else if (patch.step != null) {
+      var s = C.step(patch.step);
+      next = s ? C.selFor(s, sel) : sel;
+    } else next = sel;
     st.parent.sel = S.normalizeSel(next);
     st.parent.code = null;
     st.parent.draft = null;
     ui.pop = null;
+    ui.printPage = 1;
+    S.save();
+    render();
+  }
+  function stepMove(dir) {
+    var st = S.state;
+    var nx = dir > 0 ? C.nextSel(st.parent.sel) : C.prevSel(st.parent.sel);
+    if (!nx) { toast(dir > 0 ? '이 코스의 마지막 스텝이에요.' : '이 코스의 첫 스텝이에요.'); return; }
+    st.parent.sel = S.normalizeSel(nx);
+    st.parent.code = null;
+    st.parent.draft = null;
+    ui.pop = null;
+    ui.printPage = 1;
     S.save();
     render();
   }
   function applyOp(op) {
     var st = S.state, u = C.unit(st.parent.sel.unitKey);
-    if (u.ops.indexOf(op) < 0) return;
+    if ((u.ops || []).indexOf(op) < 0) return;
     st.parent.sel = S.normalizeSel(Object.assign({}, st.parent.sel, { op: op }));
-    st.parent.code = null; st.parent.draft = null;
-    S.save(); render();
-  }
-  function applyOpt(kind, val) {
-    var st = S.state;
-    var patch = {}; patch[kind] = val;
-    st.parent.sel = S.normalizeSel(Object.assign({}, st.parent.sel, patch));
     st.parent.code = null; st.parent.draft = null;
     S.save(); render();
   }
@@ -594,27 +733,35 @@
         render();
       });
     });
+    $all('[data-course]', root).forEach(function (b) {
+      b.addEventListener('click', function () { applySelChange({ course: b.getAttribute('data-course') }); });
+    });
     $all('[data-pick]', root).forEach(function (b) {
       b.addEventListener('click', function (e) {
         e.stopPropagation();
-        var p = b.getAttribute('data-pick').split(':');
-        if (p[0] === 'grade') applySelChange({ grade: +p[1] });
-        else if (p[0] === 'semester') applySelChange({ semester: p[1] });
-        else applySelChange({ unitKey: p[1] });
+        var p = b.getAttribute('data-pick'), i = p.indexOf(':');
+        var kind = p.slice(0, i), val = p.slice(i + 1);
+        if (kind === 'grade') applySelChange({ grade: +val });
+        else if (kind === 'semester') applySelChange({ semester: val });
+        else if (kind === 'unit') applySelChange({ unit: val });
+        else if (kind === 'area') applySelChange({ area: val });
+        else if (kind === 'step') applySelChange({ step: val });
       });
     });
     $all('[data-chip]', root).forEach(function (b) {
       b.addEventListener('click', function () { applyOp(b.getAttribute('data-chip')); });
     });
-    $all('[data-opt]', root).forEach(function (b) {
-      b.addEventListener('click', function () {
-        var p = b.getAttribute('data-opt').split(':');
-        applyOpt(p[0], p[1]);
-      });
-    });
     $all('[data-form]', root).forEach(function (b) {
       b.addEventListener('click', function () { applyForm(b.getAttribute('data-form')); });
     });
+    $all('[data-print]', root).forEach(function (b) {
+      b.addEventListener('click', function () { setPrintMode(b.getAttribute('data-print')); });
+    });
+    $all('[data-page]', root).forEach(function (b) {
+      b.addEventListener('click', function () { ui.printPage = +b.getAttribute('data-page'); render(); });
+    });
+    $all('[data-action="prev-step"]', root).forEach(function (b) { b.addEventListener('click', function () { stepMove(-1); }); });
+    $all('[data-action="next-step"]', root).forEach(function (b) { b.addEventListener('click', function () { stepMove(1); }); });
     $all('[data-sheet]', root).forEach(function (li) {
       li.addEventListener('click', function () {
         var s = S.findSheet(li.getAttribute('data-sheet'));
@@ -626,7 +773,7 @@
     if (bn) bn.addEventListener('click', function () {
       var st = S.state, sel = S.normalizeSel(st.parent.sel);
       var seed = (st.parent.draft && st.parent.draft.selKey === S.selKey(sel)) ? st.parent.draft.seed : S.randomSeed();
-      var sheet = S.createSheet(sel, seed);
+      var sheet = S.createSheet(sel, seed, printMode());
       st.parent.code = sheet.code; st.parent.draft = null;
       followKid(sheet);
       S.save(); SY.schedule(); render();
@@ -653,7 +800,6 @@
     bindStreak(root);
   }
 
-  /** 목록 안의 휴지통 버튼 — 줄 전체 클릭(문제지 열기)과 섞이지 않게 막는다 */
   function bindDeleteBtns(root) {
     $all('[data-del]', root).forEach(function (b) {
       b.addEventListener('click', function (e) {
@@ -664,7 +810,6 @@
     });
   }
 
-  /** 삭제 확인 — 되돌릴 수 없으니 한 번 묻고 지운다 */
   function openDeleteModal(code, from) {
     var s = S.findSheet(code);
     if (!s) { toast('그 문제번호를 찾을 수 없어요.'); return; }
@@ -713,185 +858,213 @@
   }
 
   /* =============================================================== KID */
-  function kidCardHTML(p, ss, focusNo, field) {
+  /** 답 칸에 넣을 글자 — 자릿수 칸에 오른쪽부터 채운다 */
+  function digitCells(str, cols, cls) {
+    str = String(str == null ? '' : str);
+    var out = '';
+    for (var i = 0; i < cols; i++) {
+      var idx = str.length - (cols - i);
+      out += '<b' + (cls ? ' class="' + cls + '"' : '') + '>' + (idx >= 0 ? esc(str.charAt(idx)) : '') + '</b>';
+    }
+    return out;
+  }
+
+  function answerLenOf(p) {
+    if (p.k === 'dv') return 3;
+    if (p.fr) { var f = G.fracOf(p), r = G.reduceFrac(f[0], f[1]); return String(r[0]).length + (r[1] > 1 ? 3 : 0); }
+    return String(p.ans == null ? '' : p.ans).length;
+  }
+
+  /** 세로셈 — 문제 두 줄과 답 줄이 같은 칸 그리드 (자릿수 칼정렬) */
+  function sumHTML(p, val, focus, ss) {
+    var a = String(p.a), b = String(p.b);
+    var ansLen = Math.max(String(p.ans).length, 2);
+    var cols = Math.max(a.length, b.length, ansLen);
+    var graded = !!ss.graded;
+    var wrong = graded && ss.wrong && ss.wrong.indexOf(p.no) >= 0;
+    var cls = 'arow' + (val === '' ? ' empty' : '') + (graded ? (wrong ? ' bad' : ' ok') : '');
+    return '<div class="sum" style="--cols:' + cols + '">' +
+      '<div class="ln"><i></i>' + digitCells(a, cols) + '</div>' +
+      '<div class="ln"><i>' + p.o + '</i>' + digitCells(b, cols) + '</div>' +
+      '<div class="rule2"></div>' +
+      '<div class="' + cls + '"><i></i>' + digitCells(val, cols) +
+      (focus && !graded ? '<span class="caret"></span>' : '') + '</div>' +
+      '</div>';
+  }
+
+  /** 가로셈·글 문제 — 식 하나 크게 + 답 칸 */
+  function horizHTML(p, val, focus, ss) {
+    var graded = !!ss.graded;
+    var wrong = graded && ss.wrong && ss.wrong.indexOf(p.no) >= 0;
+    var len = Math.max(2, Math.min(8, answerLenOf(p)));
+    var boxCls = 'abox' + (val === '' ? ' empty' : '') + (graded ? (wrong ? ' bad' : ' ok') : '');
+    return '<div class="fhoriz">' +
+      '<span class="hexpr big">' + exprTokens(p.e) + '</span>' +
+      '<span class="eqbig">=</span>' +
+      '<div class="' + boxCls + '" style="--aw:' + len + '"><span class="atext">' + esc(val) + '</span>' +
+      (focus && !graded ? '<span class="caret"></span>' : '') + '</div>' +
+      (p.suf ? '<span class="sufbig">' + esc(p.suf) + '</span>' : '') +
+      '</div>' +
+      (p.note ? '<div class="fnote">' + esc(p.note) + '</div>' : '');
+  }
+
+  /** 나눗셈 — 몫은 나눗셈 기호 위, 나머지는 옆 칸 */
+  function divBigHTML(p, ss, focusNo, field) {
     var no = p.no;
-    var isFocus = no === focusNo && !ss.graded;
-    var isWrong = ss.graded && ss.wrong.indexOf(no) >= 0;
-    var badge = ss.graded ? ('<span class="badge-ck ' + (isWrong ? 'no">✕' : 'ok">✓') + '</span>') : '';
-    if (p.k === 'dv' && p.f === 'h') {
-      var hq = ss.answers[no] || '', hr = ss.answers[no + 'r'] || '';
-      var hqOn = isFocus && field === 'q' && !ss.graded, hrOn = isFocus && field === 'r' && !ss.graded;
-      var hcls = 'kc' + ((hq !== '' || hr !== '') ? ' filled' : '') + (isFocus ? ' focus' : '') + (ss.graded ? (isWrong ? ' wrong' : ' correct') : '');
-      var hqIn = (hq !== '' ? esc(hq) : '<span class="ph"></span>') + (hqOn ? '<span class="caret"></span>' : '');
-      var hrIn = (hr !== '' ? esc(hr) : '<span class="ph"></span>') + (hrOn ? '<span class="caret"></span>' : '');
-      return '<div class="' + hcls + '" data-no="' + no + '"><span class="pn">(' + no + ')</span>' + badge +
-        '<div class="blk"><span class="hexpr">' + p.dvd + ' ÷ ' + p.dvs + ' <span class="eq">=</span></span>' +
-        '<div class="ansrow"><div class="ans' + (hq !== '' ? ' filled' : '') + '">' + hqIn + '</div>' +
-        '<span class="hdots">…</span>' +
-        '<div class="ans rin' + (hr !== '' ? ' filled' : '') + '">' + hrIn + '</div></div></div></div>';
-    }
+    var qv = ss.answers[no] || '', rv = ss.answers[no + 'r'] || '';
+    var graded = !!ss.graded;
+    var wrong = graded && ss.wrong && ss.wrong.indexOf(no) >= 0;
+    var qFocus = focusNo === no && !graded && field === 'q';
+    var rFocus = focusNo === no && !graded && field === 'r';
+    var n = String(p.dvd).length, dn = String(p.dvs).length;
+    var qLen = Math.max(2, String(p.q).length);
+    var qInner = qv !== '' ? qv.split('').map(function (c) { return '<b>' + esc(c) + '</b>'; }).join('') : '<span class="ph"></span>';
+    return '<div class="fdv">' +
+      '<div class="dv" style="--n:' + qLen + ';--dn:' + dn + '">' +
+        '<div class="q"><span class="qin' + (qv !== '' ? ' filled' : '') + (qFocus ? ' focus' : '') + (graded ? (wrong ? ' wrongfill' : ' okfill') : '') + '">' + qInner +
+          (qFocus ? '<span class="caret"></span>' : '') + '</span></div>' +
+        '<div class="row"><span class="dvs">' + esc(p.dvs) + '</span><div class="body">' + dvSymbol() +
+          '<div class="num">' + digitsB(p.dvd) + '</div><div class="work"></div></div></div>' +
+      '</div>' +
+      '<div class="frem"><span class="rl">나머지</span>' +
+        '<div class="abox sm' + (rv === '' ? ' empty' : '') + (rFocus ? ' focus' : '') + (graded ? (wrong ? ' bad' : ' ok') : '') + '" data-no="' + no + '" data-field="r">' +
+        '<span class="atext">' + esc(rv) + '</span>' + (rFocus ? '<span class="caret"></span>' : '') + '</div></div>' +
+      '</div>';
+  }
+
+  function problemHTML(p, ss, focusNo, field) {
+    if (!p) return '';
+    if (p.k === 'dv' && p.f !== 'h' && !p.dec) return divBigHTML(p, ss, focusNo, field);
     if (p.k === 'dv') {
-      var q = ss.answers[no] || '', r = ss.answers[no + 'r'] || '';
-      var cls = 'qc' + ((q !== '' || r !== '') ? ' filled' : '') + (isFocus ? ' focus' : '') + (ss.graded ? (isWrong ? ' wrong' : ' correct') : '');
-      var n = String(p.dvd).length, dn = String(p.dvs).length;
-      var qInner;
-      if (q !== '') qInner = q.split('').map(function (c) { return '<b>' + c + '</b>'; }).join('') + ((isFocus && field === 'q') ? '<span class="caret"></span>' : '');
-      else qInner = '<span class="ph"></span>' + ((isFocus && field === 'q') ? '<span class="caret"></span>' : '');
-      var rInner = r !== '' ? '<b>' + esc(r) + '</b>' : '<span class="ph"></span>';
-      return '<div class="' + cls + '" data-no="' + no + '"><span class="pn">(' + no + ')</span>' + badge +
-        '<div class="qmain"><div class="dv" style="--n:' + n + ';--dn:' + dn + '">' +
-        '<div class="q"><span class="qin' + (q !== '' ? ' filled' : '') + (isFocus && field === 'q' ? ' focus' : '') + '">' + qInner + '</span></div>' +
-        '<div class="row"><span class="dvs">' + p.dvs + '</span><div class="body">' + dvSymbol() +
-        '<div class="num">' + digitsB(p.dvd) + '</div><div class="work"></div></div></div></div>' +
-        '<div class="rem"><span class="rl">나머지</span><span class="rin' + (r !== '' ? ' filled' : '') + (isFocus && field === 'r' ? ' focus' : '') + '">' + rInner + '</span></div>' +
-        '</div></div>';
+      var qv = ss.answers[p.no] || '', rv = ss.answers[p.no + 'r'] || '';
+      var graded = !!ss.graded;
+      var wrong = graded && ss.wrong && ss.wrong.indexOf(p.no) >= 0;
+      return '<div class="fhoriz">' +
+        '<span class="hexpr big">' + esc(p.dvd) + ' ÷ ' + esc(p.dvs) + '</span><span class="eqbig">=</span>' +
+        '<div class="abox' + (qv === '' ? ' empty' : '') + (focusNo === p.no && field === 'q' ? ' focus' : '') + (graded ? (wrong ? ' bad' : ' ok') : '') + '" data-field="q" style="--aw:3"><span class="atext">' + esc(qv) + '</span>' + (focusNo === p.no && !graded && field === 'q' ? '<span class="caret"></span>' : '') + '</div>' +
+        '<span class="eqbig small">…</span>' +
+        '<div class="abox sm' + (rv === '' ? ' empty' : '') + (focusNo === p.no && field === 'r' ? ' focus' : '') + (graded ? (wrong ? ' bad' : ' ok') : '') + '" data-field="r" style="--aw:3"><span class="atext">' + esc(rv) + '</span>' + (focusNo === p.no && !graded && field === 'r' ? '<span class="caret"></span>' : '') + '</div>' +
+        '</div>';
     }
-    var val = ss.answers[no] || '';
-    var longE = !!(p.k === 'h' && (p.note || String(p.e || '').length > 12));
-    var cls2 = 'kc' + (longE ? ' longx' : '') + (val !== '' ? ' filled' : '') + (isFocus ? ' focus' : '') + (ss.graded ? (isWrong ? ' wrong' : ' correct') : '');
-    var ansInner = val !== '' ? (esc(val) + (isFocus ? '<span class="caret"></span>' : '')) : ('<span class="ph"></span>' + (isFocus ? '<span class="caret"></span>' : ''));
-    var ans = '<div class="ans' + (val !== '' ? ' filled' : '') + '">' + ansInner + '</div>';
-    var body;
-    if (p.k === 'v' && p.f !== 'h') body = calcHTML(p) + '<div class="ansrow">' + ans + '</div>';
-    else if (p.k === 'v') body = '<span class="hexpr">' + p.a + ' ' + p.o + ' ' + p.b + ' <span class="eq">=</span></span>' +
-      '<div class="ansrow" style="margin-left:0">' + ans + '</div>';
-    else if (longE) {
-      // 긴 문장 문제 — 문제는 문제대로, '='는 답 칸 옆에 (좁은 화면에서도 안 잘리게)
-      body = '<span class="hexpr">' + exprTokens(p.e) + '</span>' +
-        (p.note ? '<span class="hnote">' + esc(p.note) + '</span>' : '') +
-        '<div class="ansrow" style="margin-left:0"><span class="eqnow">=</span>' + ans +
-        ((p.suf && !p.fr) ? '<span class="hsuf">' + esc(p.suf) + '</span>' : '') + '</div>';
-    } else body = '<span class="hexpr">' + exprTokens(p.e) + ' <span class="eq">=</span></span>' +
-      (p.note ? '<span class="hnote">' + esc(p.note) + '</span>' : '') +
-      '<div class="ansrow" style="margin-left:0">' + ans + ((p.suf && !p.fr) ? '<span class="hsuf">' + esc(p.suf) + '</span>' : '') + '</div>';
-    return '<div class="' + cls2 + '" data-no="' + no + '"><span class="pn">(' + no + ')</span>' + badge + '<div class="blk">' + body + '</div></div>';
+    if (p.k === 'v' && p.f !== 'h') return sumHTML(p, ss.answers[p.no] || '', focusNo === p.no, ss);
+    return horizHTML(p, ss.answers[p.no] || '', focusNo === p.no, ss);
   }
 
   function kidHTML() {
     var st = S.state, kid = st.kid;
     var sheet = S.findSheet(kid.code);
     if (!sheet) {
-      return '<div id="kid" class="view"><div class="main-k"><div class="card" style="padding:22px 18px;display:flex;flex-direction:column;gap:12px">' +
-        '<div class="ti" style="font-size:19px;font-weight:700">불러올 문제지가 없어요</div>' +
+      return '<div id="kid" class="view"><div class="fempty card">' +
+        '<div class="ti">불러올 문제지가 없어요</div>' +
         '<div class="note">부모 모드에서 오늘의 문제지를 먼저 만들어 주세요.</div>' +
-        '<button class="btn primary" data-action="go-parent" style="height:44px">👩 부모 모드로 가기</button></div></div></div>';
+        '<button class="btn primary" data-action="go-parent">👩 부모 모드로 가기</button></div></div>';
     }
     var sel = sheet.sel, u = C.unit(sel.unitKey);
     var stage = S.kidStageFor(sheet, kid.stage || 1);
-    var probs = sheet.problems.slice((stage - 1) * 10, stage * 10);
     var ss = S.stageOf(sheet, stage);
-    // 상태를 저장소 기본값에서 읽기만 했으면(answer 없음) 직렬화에 영향을 주지 않도록 여기서 answer 객체를 보장
     if (!ss.answers) ss.answers = {};
     var graded = !!ss.graded;
     var start = (stage - 1) * 10 + 1, end = stage * 10;
     if (!(kid.focus >= start && kid.focus <= end)) kid.focus = start;
     var focusNo = kid.focus;
     var field = kid.field === 'r' ? 'r' : 'q';
+    var p = sheet.problems[focusNo - 1];
     var fin = (sheet.progress && sheet.progress.finalStage) || 0;
-    var filled = 0;
-    probs.forEach(function (p) {
-      if (p.k === 'dv') { if ((ss.answers[p.no] || '') !== '' || (ss.answers[p.no + 'r'] || '') !== '') filled++; }
-      else if ((ss.answers[p.no] || '') !== '') filled++;
-    });
 
-    var banner = '';
-    if (fin) {
-      var t = fin === 1 ? '오늘 연산 끝! 1단계 10문제를 모두 맞혔어요 · 2·3단계는 안 풀어도 돼요'
-        : (fin === 2 ? '오늘 연산 끝! 2단계까지 10문제를 모두 맞혔어요'
-          : '오늘 연산 끝! 3단계까지 풀고 채점했어요');
-      banner = '<div class="kdone"><span>✓ ' + t + '</span><button class="btn" data-action="go-cal">연산 달력 보기</button></div>';
-    } else if (graded && ss.wrong && ss.wrong.length) {
-      banner = '<div class="kdone bad"><span>' + ss.wrong.length + '개 틀렸어요. ' + (stage + 1) + '단계(' + (end + 1) + '~' + end + 10 + '번)가 열렸어요!</span>' +
-        '<button class="btn primary" data-action="next-stage">' + (stage + 1) + '단계 풀기 →</button></div>';
+    // 1~10 번호 바
+    var bar = '';
+    for (var n = start; n <= end; n++) {
+      var pn = sheet.problems[n - 1];
+      var val = ss.answers[n] || (pn && pn.k === 'dv' ? ss.answers[n + 'r'] || '' : '');
+      var done = val !== '';
+      var isNow = n === focusNo;
+      var cls = 'nb';
+      if (graded) {
+        var bad = ss.wrong && ss.wrong.indexOf(n) >= 0;
+        cls += bad ? ' wrong' : ' done';
+      } else if (isNow) cls += ' now';
+      else if (done) cls += ' done';
+      bar += '<button class="' + cls + (isNow && !graded ? ' now' : '') + '" data-goto="' + n + '" aria-label="' + n + '번 문제">' +
+        '<span class="n">' + (n - start + 1) + '</span>' +
+        (graded ? '<i class="ck">' + (bad ? '✕' : '✓') + '</i>' : (done ? '<i class="ck">✓</i>' : '')) +
+        '</button>';
     }
 
-    var cards = probs.map(function (p) { return kidCardHTML(p, ss, focusNo, field); }).join('');
+    // 지금 풀 문제 — 서랍장
+    var needSlash = !!(p && p.fr), needDot = !!((p && p.dec) || (p && p.k === 'dv' && p.dec));
+    var needSpace = !!needSlash;
+    var needField = !!(p && p.k === 'dv');
 
-    var stageText;
-    if (fin) stageText = '오늘 연산 끝!';
-    else if (graded && ss.wrong && ss.wrong.length) stageText = (stage + 1) + '단계가 열렸어요';
-    else if (stage === 3) stageText = '3단계 푸는 중 · 마지막 단계예요';
-    else stageText = stage + '단계 푸는 중 · 틀리면 ' + (stage + 1) + '단계가 열려요';
-    var sd = '';
-    for (var s = 1; s <= 3; s++) {
-      var x = S.stageOf(sheet, s);
-      var c = (x && x.graded && x.correct === 10) ? 'done' : (s === stage ? 'now' : '');
-      sd += '<span class="sd ' + c + '">' + s + '</span>';
-    }
+    var note;
+    if (graded) note = '';
+    else if (p && p.k === 'dv') note = '<b>몫을 쓰고 나머지 칸으로 넘어가요</b> · 나머지가 없으면 0을 써요';
+    else if (needDot && needSlash) note = '<b>소수는 점(.)</b>, 분수는 / 키 · 대분수는 공백 키';
+    else if (needDot) note = '<b>소수점은 점(.) 키로</b> 넣어요';
+    else if (needSlash) note = '<b>약분해서 기약분수로</b> · 가분수는 대분수로(공백 키)';
+    else note = '<b>10문제를 다 맞히면</b> 오늘 연산 끝 · 2·3단계는 안 풀어도 돼요';
 
-    var focusP = sheet.problems[focusNo - 1];
-    var displayHTML = '';
-    if (focusP) {
-      var dl = '(' + focusNo + ')번 문제 · ' + esc(G.stmt(focusP));
-      if (focusP.k === 'dv') {
-        var qv = ss.answers[focusNo] || '', rv = ss.answers[focusNo + 'r'] || '';
-        var qAct = !graded && field === 'q', rAct = !graded && field === 'r';
-        displayHTML = '<div class="display"><div class="dl">' + dl + '</div><div class="dfields">' +
-          '<span class="df' + (qAct ? ' on' : '') + '"><span class="dfl">몫</span><span class="dfv' + (qv === '' ? ' ph' : '') + '">' + (qv === '' ? '' : esc(qv)) + (qAct ? '<span class="caret"></span>' : '') + '</span></span>' +
-          '<span class="df' + (rAct ? ' on' : '') + '"><span class="dfl">나머지</span><span class="dfv' + (rv === '' ? ' ph' : '') + '">' + (rv === '' ? '' : esc(rv)) + (rAct ? '<span class="caret"></span>' : '') + '</span></span>' +
-          '</div></div>';
-      } else {
-        var val = ss.answers[focusNo] || '';
-        displayHTML = '<div class="display"><div class="dl">' + dl + '</div><div class="dv-big">' +
-          (val === '' ? '<span class="ph"></span>' : esc(val)) + ((!graded) ? '<span class="caret"></span>' : '') + '</div></div>';
-      }
-    }
-
-    var hasDec = probs.some(function (p) { return p.k === 'h' && p.dec; });
-    var isFrac = probs.some(function (p) { return p.k === 'h' && p.fr; });
-    var isDiv = probs[0] && probs[0].k === 'dv';
-    var rightAfter;
+    // 키패드
+    var right;
     if (!graded) {
-      var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(function (k) { return '<button class="key" data-key="' + k + '">' + k + '</button>'; }).join('');
-      var bottomRight;
-      if (isDiv) bottomRight = '<button class="key fn sm" data-key="field">' + (field === 'q' ? '나머지 →' : '몫 →') + '</button>';
-      else if (hasDec) bottomRight = '<button class="key" data-key=".">.</button>';
-      else if (isFrac) bottomRight = '<button class="key" data-key="/">/</button>';
-      else bottomRight = '<button class="key fn sm" data-key="next">다음 문제</button>';
-      keys += '<button class="key fn" data-key="del">⌫ 지우기</button><button class="key" data-key="0">0</button>' + bottomRight;
-      // 아래 덧줄 — 분수는 공백(대분수) 키, 소수·분수가 같이 나오면 / 키까지
-      var extra = [];
-      if (isFrac) extra.push('<button class="wide half" data-key="space">공백</button>');
-      if (isFrac && hasDec) extra.push('<button class="wide half" data-key="/">/</button>');
-      if (hasDec || isDiv || isFrac) extra.push('<button class="wide' + (extra.length ? ' half' : '') + '" data-key="next">다음 문제 →</button>');
-      var wide = extra.length ? '<div class="wide2">' + extra.join('') + '</div>' : '';
-      rightAfter = '<div class="pad">' + keys + '</div>' + wide +
-        '<button class="grade" data-action="grade">✅ 채점하기</button>';
+      var keys = '';
+      for (var k = 1; k <= 9; k++) keys += '<button class="k" data-key="' + k + '">' + k + '</button>';
+      keys += '<button class="k fn" data-key="prev"><span class="ar">←</span> 이전</button>' +
+        '<button class="k" data-key="0">0</button>' +
+        '<button class="k fn" data-key="next">다음 <span class="ar">→</span></button>';
+      var extra = '';
+      if (needDot) extra += '<button class="k fn aux" data-key=".">점 (.)</button>';
+      if (needSlash) extra += '<button class="k fn aux" data-key="/">/ 분수</button>';
+      if (needSpace) extra += '<button class="k fn aux" data-key="space">공백 (대분수)</button>';
+      if (needField) extra += '<button class="k fn aux" data-key="field">' + (field === 'q' ? '나머지 →' : '몫 →') + '</button>';
+      right = '<div class="kpad' + (extra ? ' has-aux' : '') + '">' + keys + '</div>' +
+        (extra ? '<div class="kaux">' + extra + '</div>' : '') +
+        '<button class="kdel" data-key="del"><span class="gl">×</span> 지우기</button>' +
+        '<button class="grade" data-action="grade">✅ 채점하기</button>' +
+        '<div class="knote">' + note + '</div>';
     } else {
       var btns = '';
       if (ss.wrong && ss.wrong.length && stage < 3) btns += '<button class="grade" data-action="next-stage">' + (stage + 1) + '단계(' + (end + 1) + '~' + (end + 10) + '번) 풀기 →</button>';
-      if (fin) btns += '<button class="grade" data-action="go-cal">연산 달력 보기</button>';
-      btns += '<button class="wide" data-action="open-code" style="height:44px">다른 문제지 불러오기</button>';
-      rightAfter = '<div class="graderes"><div class="gr-score"><b>' + ss.correct + '</b><span>/ 10</span></div>' +
-        '<div class="gr-tx">' + (ss.correct === 10 ? '10문제를 모두 맞혔어요!' : '틀린 문제: ' + (ss.wrong || []).join(', ') + '번') + '</div></div>' + btns;
+      if (fin) btns += '<button class="wide" data-action="go-cal">연산 달력 보기</button>';
+      btns += '<button class="wide" data-action="open-code">다른 문제지 불러오기</button>';
+      right = '<div class="kres">' +
+        '<div class="score"><b>' + ss.correct + '</b><span>/ 10</span></div>' +
+        '<div class="rtx">' + (ss.correct === 10 ? '10문제를 모두 맞혔어요!' : '틀린 문제: ' + (ss.wrong || []).join(', ') + '번') + '</div>' +
+        btns + '</div>';
     }
 
-    var knote;
-    if (!graded) {
-      if (isDiv) knote = '<div class="knote"><b>몫을 쓰고 나머지 칸으로 넘어가요</b><br>나머지가 없으면 0을 써요</div>';
-      else if (hasDec && isFrac) knote = '<div class="knote"><b>소수는 점(.), 분수는 / 키로 넣어요</b><br>분수는 약분해서, 가분수는 대분수로(공백 키)</div>';
-      else if (hasDec) knote = '<div class="knote"><b>소수점은 점(.) 키로 넣어요</b><br>10문제를 다 맞히면 오늘 연산 끝!</div>';
-      else if (isFrac) knote = '<div class="knote"><b>약분해서 기약분수로, 가분수는 대분수로</b><br>예: 6/8 → 3/4 · 5/3 → 1 2/3 (공백 키)</div>';
-      else knote = '<div class="knote"><b>10문제를 다 맞히면 오늘 연산 끝!</b><br>2·3단계는 안 풀어도 돼요</div>';
-    } else knote = '';
+    // 잘못 쓴 문제 안내 + 정답
+    var foot = '';
+    if (graded) {
+      var wrongNow = ss.wrong && ss.wrong.indexOf(focusNo) >= 0;
+      foot = wrongNow ? '<span class="ft-bad">정답은 <b>' + esc(G.answerOf(p).q != null ? G.answerOf(p).q : G.answerOf(p)) + '</b>이에요</span>'
+        : '<span class="ft-ok">✓ 맞았어요</span>';
+    } else {
+      foot = '답을 쓰고, 고칠 문제는 <b>윗줄 번호</b>를 눌러요';
+    }
+
+    var ansVal = p ? (p.k === 'dv' ? '' : (ss.answers[focusNo] || '')) : '';
+    var answerer;
+    if (p && p.k === 'dv' && p.f !== 'h' && !p.dec) answerer = problemHTML(p, ss, focusNo, field);
 
     return '<div id="kid" class="view">' +
-      '<div class="main-k">' +
-        '<div class="kleft">' +
-          '<div class="card num-bar">' +
-            '<div class="nb-no"><span class="k">문제번호</span><span class="v">' + esc(sheet.code) + ' <button class="nb-edit" data-action="open-code">번호 입력</button></span></div>' +
-            '<div class="sep"></div>' +
-            '<div class="nb-stage"><span class="a">' + esc(sel.grade + '학년 ' + sel.semester + ' · ' + unitName(sel.unitKey) + ' 단원') + '</span><span class="b">' + esc(C.typeShort(sel)) + '</span></div>' +
-            '<div class="nb-right"><span class="tag">' + stage + '단계 · ' + start + '~' + end + '번</span><span class="tag gray">10문제</span>' +
-            '<div class="prog"><div class="bar"><i style="width:' + (filled * 10) + '%"></i></div><div class="tx">' + filled + '문제 씀</div></div></div>' +
+      '<div class="fmain">' +
+        '<div class="nbar">' + bar + '</div>' +
+        '<div class="stage">' +
+          '<div class="pcard">' +
+            '<div class="pc-top">' +
+              '<span class="tag">' + stage + '단계 · ' + start + '~' + end + '번</span>' +
+              '<span class="bigno"><b>' + focusNo + '</b><em>번</em></span>' +
+              '<span class="psub">' + esc(C.selLabel(sel) + ' · ' + unitName(sel.unitKey) + ' · ' + C.typeShort(sel)) + '</span>' +
+              '<div class="pright"><button class="code-chip" data-action="open-code">' + esc(sheet.code) + '</button>' +
+              '<span class="count">' + (focusNo - start + 1) + ' / 10</span></div>' +
+            '</div>' +
+            '<div class="pc-body">' + (p ? problemHTML(p, ss, focusNo, field) : '') + '</div>' +
+            '<div class="pc-foot">' + foot + '</div>' +
           '</div>' +
-          '<div class="kgrid-wrap' + (banner ? ' has-banner' : '') + '">' + banner + '<div class="kgrid">' + cards + '</div></div>' +
-        '</div>' +
-        '<div class="kright">' +
-          '<div class="khd"><span class="kl">지금 쓰는 곳</span><span class="ks">' + stage + '단계 · ' + start + '~' + end + '번</span></div>' +
-          '<div class="kstages">' + sd + '<span class="kt">' + stageText + '</span></div>' +
-          displayHTML +
-          rightAfter + knote +
+          '<div class="kcard">' +
+            '<div class="khd"><span class="kl">답 입력</span><span class="kr"><b>' + (focusNo - start + 1) + '번째 문제</b> · 10문제 중</span></div>' +
+            right +
+          '</div>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -903,9 +1076,17 @@
     var st = S.state, sheet = kidSheet(); if (!sheet) return;
     var stage = st.kid.stage, start = (stage - 1) * 10 + 1, end = stage * 10;
     var n = st.kid.focus + dir;
-    if (n > end) n = start;
-    if (n < start) n = end;
+    if (n > end) n = end;
+    if (n < start) n = start;
     st.kid.focus = n; st.kid.field = 'q';
+    S.save();
+    renderKidOnly();
+  }
+  function focusProblem(no) {
+    var st = S.state, sheet = kidSheet(); if (!sheet) return;
+    var stage = st.kid.stage, start = (stage - 1) * 10 + 1, end = stage * 10;
+    if (no < start || no > end) return;
+    st.kid.focus = no; st.kid.field = 'q';
     S.save();
     renderKidOnly();
   }
@@ -917,12 +1098,15 @@
     var no = st.kid.focus, p = sheet.problems[no - 1]; if (!p) return;
     var field = st.kid.field === 'r' ? 'r' : 'q';
     if (k === 'next') { moveFocus(1); return; }
-    if (k === 'field') { if (p.k === 'dv') { st.kid.field = field === 'q' ? 'r' : 'q'; S.save(); renderKidOnly(); } return; }
+    if (k === 'prev') { moveFocus(-1); return; }
+    if (k === 'field') {
+      if (p.k === 'dv') { st.kid.field = field === 'q' ? 'r' : 'q'; S.save(); renderKidOnly(); }
+      return;
+    }
     var key = (p.k === 'dv' && field === 'r') ? (no + 'r') : String(no);
     var cur = ss.answers[key] || '';
     if (k === 'del') { cur = cur.slice(0, -1); ss.answers[key] = cur; }
     else if (k === 'space') {
-      // 대분수 — '1 2/3' 처럼 정수부와 분수 사이를 띄우는 공백
       if (!(p.k === 'h' && p.fr)) return;
       if (cur === '' || cur.indexOf(' ') >= 0 || !/^\d{1,2}$/.test(cur)) return;
       cur += ' '; ss.answers[key] = cur;
@@ -932,17 +1116,18 @@
       if (cur === '' || cur.indexOf('/') >= 0 || cur.length >= 8) return;
       cur += '/'; ss.answers[key] = cur;
     } else if (k === '.') {
-      if (!(p.k === 'h' && p.dec)) return;
+      var dotOk = (p.k === 'h' && p.dec) || (p.k === 'dv' && p.dec);
+      if (!dotOk) return;
       if (cur === '' || cur.indexOf('.') >= 0 || cur.length >= 6) return;
       cur += '.'; ss.answers[key] = cur;
     } else if (/^[0-9]$/.test(k)) {
       var maxLen;
-      if (p.k === 'dv') maxLen = field === 'r' ? 2 : 3;
-      else if (p.k === 'h' && p.fr) maxLen = cur.indexOf(' ') >= 0 ? 8 : 2;
-      else maxLen = 6;
+      if (p.k === 'dv') maxLen = field === 'r' ? 3 : 4;
+      else if (p.k === 'h' && p.fr) maxLen = cur.indexOf(' ') >= 0 ? 8 : 4;
+      else maxLen = 7;
       if (cur.length >= maxLen) return;
-      if (cur === '0') cur = '';
-      if (p.k === 'h' && p.dec) {
+      if (cur === '0' && k !== '.') cur = '';
+      if ((p.k === 'h' && p.dec) || (p.k === 'dv' && p.dec)) {
         var dot = cur.indexOf('.');
         if (dot >= 0 && cur.length - dot - 1 >= 2) return;
       }
@@ -991,6 +1176,9 @@
     S.touchSheet(sheet);
     SY.schedule();
     if (correct === 10) chime('praise'); else if (stage === 3) chime('soft');
+    st.kid.focus = wrong.length ? wrong[0] : (stage - 1) * 10 + 1;
+    st.kid.field = 'q';
+    S.save();
     renderKidOnly();
     showResultModal({ stage: stage, correct: correct, wrong: wrong, fin: fin || (sheet.progress.finalStage || 0) });
   }
@@ -1010,16 +1198,14 @@
     $all('[data-key]', root).forEach(function (b) {
       b.addEventListener('click', function () { handleKey(b.getAttribute('data-key')); });
     });
-    $all('.kc, .qc', root).forEach(function (card) {
-      card.addEventListener('click', function (e) {
-        var sheet = kidSheet(); if (!sheet) return;
-        var no = +card.getAttribute('data-no');
-        var stage = S.state.kid.stage, ss = S.stageOf(sheet, stage);
-        S.state.kid.focus = no;
-        if (e.target.closest && e.target.closest('.rin')) S.state.kid.field = 'r';
-        else S.state.kid.field = 'q';
-        S.save();
-        if (!ss.graded) renderKidOnly();
+    $all('[data-goto]', root).forEach(function (b) {
+      b.addEventListener('click', function () { focusProblem(+b.getAttribute('data-goto')); });
+    });
+    $all('[data-field]', root).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var st = S.state;
+        st.kid.field = b.getAttribute('data-field') === 'r' ? 'r' : 'q';
+        S.save(); renderKidOnly();
       });
     });
   }
@@ -1070,7 +1256,6 @@
     if (n[2]) notes += '<div class="cn"><b>2단계까지 간 날 ' + n[2] + '일</b><span>' + dateList(dates[2]) + ' · 11~20번에서 한두 개 틀려 한 장 더 풀었어요.</span></div>';
     if (n[3]) notes += '<div class="cn"><b>3단계까지 간 날 ' + n[3] + '일</b><span>' + dateList(dates[3]) + ' · 21~30번까지 풀고 채점했어요.</span></div>';
     if (!notes) notes = '<div class="cn"><b>아직 기록이 없어요</b><span>어린이 모드에서 그날의 연산을 끝내면 날짜마다 끝낸 단계가 여기에 쌓여요.</span></div>';
-
     var rangeTxt = (m + 1) + '월 1일 ~ ' + (limitDay || md.days) + '일';
 
     return '<div id="cal" class="view"><div class="main">' +
@@ -1236,16 +1421,10 @@
   }
 
   /* ============================================================= LOCK */
-  /** 설정 잠금 — 비밀번호(4자리) 또는 패턴(3×3). 비상비번 1004는 화면에 안내하지 않는다. */
-  /**
-   * 설정 잠금 — 비밀번호(4자리)와 패턴(3×3)을 따로 저장해 두고, 둘 중 아무거나 통과하면 열린다.
-   * 비상비번 1004는 화면에 안내하지 않는다.
-   */
   function lockCfg() {
     var s = S.state.settings;
     if (!s.lock || typeof s.lock !== 'object') s.lock = {};
     var c = s.lock;
-    // 예전 한 벌(type/salt/h) 저장 → pin·pat 두 벌로 한 번만 옮긴다
     if (c.h && !c.pin && !c.pat) {
       var one = { salt: c.salt || '', h: c.h };
       if (c.type === 'pattern') c.pat = one; else c.pin = one;
@@ -1263,7 +1442,7 @@
   }
   function lockCheck(v) {
     var val = String(v == null ? '' : v);
-    if (val === '1004') return true;          // 비상비번 — 비밀번호 칸에서 항상 통과
+    if (val === '1004') return true;          // 비상비번 — 화면에 안내하지 않는다
     var c = lockCfg();
     if (c.pin && lockHash(c.pin.salt, val) === c.pin.h) return true;
     if (c.pat && lockHash(c.pat.salt, val) === c.pat.h) return true;
@@ -1284,7 +1463,6 @@
     if (c.pin) return '비밀번호';
     return '아직 정하지 않음';
   }
-  /** 잠금 화면을 열 때 처음 보여 줄 방식 — 정해 둔 것부터 */
   function lockStartMode() {
     var c = lockCfg();
     return (!c.pin && c.pat) ? 'pattern' : 'pin';
@@ -1314,8 +1492,6 @@
   function lockHead(title) {
     return '<div class="mh"><b>' + esc(title) + '</b><button class="mx" data-mx aria-label="닫기">✕</button></div>';
   }
-
-  /** 잠금 방식 고르는 탭 — 어느 화면에서든 반대 방식으로 바로 넘어간다 */
   function bindLockTabs(root, title, onValue, opts, mode) {
     $all('[data-lt]', root).forEach(function (b) {
       b.addEventListener('click', function () {
@@ -1334,7 +1510,6 @@
     return '';
   }
 
-  /** 비밀번호 4자리 화면 — 누른 숫자는 입력 칸에도 버튼에도 드러나지 않는다(점만) */
   function askPin(title, sub, onValue, opts) {
     opts = opts || {};
     var tabs = !!opts.tabs, buf = '';
@@ -1368,7 +1543,6 @@
     });
   }
 
-  /** 패턴(3×3) 화면 — 이어서 그리거나 점을 차례로 눌러 [확인] */
   function askPattern(title, sub, onValue, opts) {
     opts = opts || {};
     var allowPin = !!opts.allowPin, tabs = !!opts.tabs;
@@ -1445,7 +1619,6 @@
     setTimeout(measure, 0);
   }
 
-  /** 잠금 화면 — 비밀번호/패턴 탭으로 골라 넣고, 통과하면 onOk */
   function askLock(title, onOk) {
     function verify(v) {
       if (!lockCheck(v)) return false;
@@ -1456,17 +1629,11 @@
     if (lockStartMode() === 'pattern') askPattern(title, LOCK_SUB_PAT, verify, { tabs: true, allowPin: true });
     else askPin(title, LOCK_SUB_PIN, verify, { tabs: true, allowPattern: true });
   }
+  function requireLock(onOk) { askLock('설정 잠금', onOk); }
 
-  /** 설정 잠금을 통과하면 onOk */
-  function requireLock(onOk) {
-    askLock('설정 잠금', onOk);
-  }
-
-  /** 부모 모드 잠금을 통과하면 onOk — 통과한 사실을 이번 세션에 기억한다 */
   function requireParentLock(onOk) {
     var c = lockCfg();
     if (!c.pin && !c.pat) {
-      // 아직 비밀번호도 패턴도 정하지 않은 첫 사용 — 막지 않고 설정에서 정하도록 알린다
       session.parentOk = true;
       onOk();
       toast('부모 모드 잠금이 아직 없어요. ⚙️ 설정에서 비밀번호를 정해 두세요.', 4200);
@@ -1533,6 +1700,7 @@
       '<div class="lock-now">지금 잠금 · <b>' + lockTypeLabel() + '</b></div>' +
       '<div class="help">비밀번호와 패턴을 둘 다 정해 두면 잠금 화면에서 둘 중 아무거나 넣어도 열려요.</div>' +
       '<div class="row-btns"><button class="btn" id="lk-set-pin" type="button">' + (lc.pin ? '비밀번호 바꾸기' : '비밀번호 정하기') + '</button><button class="btn" id="lk-set-pat" type="button">' + (lc.pat ? '패턴 바꾸기' : '패턴 정하기') + '</button></div>' +
+      '<div class="verline"><span>앱 버전</span><b>v' + VERSION + '</b></div>' +
       '</div>';
     var root = modalShell(html);
     ui.modal = { type: 'settings' };
@@ -1578,29 +1746,46 @@
   }
 
   /* ============================================================= PRINT */
-  function currentSheetForPrint() {
-    var st = S.state;
-    if (st.view === 'kid') return S.findSheet(st.kid.code);
-    var info = resolveParent();
-    return info.sheet;
-  }
   function fillPrintRoot() {
-    var sheet = currentSheetForPrint();
+    var st = S.state;
     var root = document.getElementById('print-root');
-    root.innerHTML = sheet ? renderSheetHTML(sheet, { codeText: sheet.code }) : '';
+    var sheet = null, mode = '1';
+    if (st.view === 'kid') { sheet = S.findSheet(st.kid.code); mode = (sheet && sheet.print) || '1'; }
+    else { var info = resolveParent(); sheet = info.sheet; mode = printMode(); }
+    if (!sheet) { root.innerHTML = ''; return; }
+    if (mode === '3') {
+      root.innerHTML = [1, 2, 3].map(function (n) {
+        return renderPage3(sheet, n, { codeText: sheet.code });
+      }).join('');
+    } else {
+      root.innerHTML = renderPage1(sheet, { codeText: sheet.code });
+    }
   }
   function printCurrent() {
     var info = resolveParent();
     var sheet = info.sheet || commitDraft(info);
-    document.getElementById('print-root').innerHTML = renderSheetHTML(sheet, { codeText: sheet.code });
+    var mode = printMode();
+    var root = document.getElementById('print-root');
+    if (mode === '3') {
+      root.innerHTML = [1, 2, 3].map(function (n) { return renderPage3(sheet, n, { codeText: sheet.code }); }).join('');
+    } else {
+      root.innerHTML = renderPage1(sheet, { codeText: sheet.code });
+    }
     setTimeout(function () { window.print(); }, 60);
   }
 
   /* ============================================================== FIT */
   function fitPaper() {
     $all('.paper-wrap').forEach(function (w) {
-      var sc = w.clientWidth / 794;
+      var W = w.clientWidth, H = w.clientHeight;
+      if (!W || !H) return;
+      var sc = Math.min(W / 794, H / 1123);
       w.style.setProperty('--ps', sc.toFixed(4));
+      var sheet = w.querySelector('.sheet');
+      if (sheet) {
+        sheet.style.left = Math.max(0, (W - 794 * sc) / 2) + 'px';
+        sheet.style.top = Math.max(0, (H - 1123 * sc) / 2) + 'px';
+      }
     });
   }
 
@@ -1619,10 +1804,11 @@
   }
 
   /* ============================================================== INIT */
+  var swReg = null;
   function registerSW() {
     if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('sw.js').catch(function () { /* 오프라인 캐시는 없어도 앱은 동작 */ });
+        navigator.serviceWorker.register('sw.js').then(function (r) { swReg = r; }).catch(function () { /* 오프라인 캐시는 없어도 앱은 동작 */ });
       });
     }
   }
@@ -1630,16 +1816,20 @@
   function init() {
     S.load();
     var st = S.state;
-    // 교육과정 개정(2022) — 이 기기의 예전 단원 선택을 새 기본값으로 한 번만 옮긴다
-    if (st.cur !== 2) {
-      st.parent.sel = S.normalizeSel(Object.assign({}, C.DEFAULT));
+    // v1.1.0 — 348스텝 커리큘럼으로 옮긴다 (예전 단원 선택·문제지 sel 도 새 스텝 id 로)
+    if (st.cur !== 3) {
+      st.parent.sel = S.normalizeSel(st.parent.sel && st.parent.sel.unitKey ? st.parent.sel : C.DEFAULT);
       st.parent.code = null;
       st.parent.draft = null;
-      st.cur = 2;
+      Object.keys(st.sheets || {}).forEach(function (c) {
+        var sh = st.sheets[c];
+        if (sh && sh.sel) sh.sel = S.normalizeSel(sh.sel);
+      });
+      st.cur = 3;
       S.save();
     }
+    if (!st.parent.printBy) st.parent.printBy = {};
     var h = String(location.hash || '').replace('#', '');
-    // 이번 판부터는 처음 열 때 어린이 모드 — 보던 모드는 한 번만 어린이 모드로 옮긴다
     if (st.mode !== 2) {
       st.view = 'kid';
       st.mode = 2;
@@ -1647,14 +1837,13 @@
     }
     var target = (h === 'kid' || h === 'calendar' || h === 'parent') ? h : st.view;
     var needLock = (target === 'parent' || target === 'calendar');
-    st.view = needLock ? 'kid' : target;   // 잠금을 통과하기 전엔 어린이 화면
-    // 잠금 전에는 해시를 비워 둔다 — #parent 로 바로 열리거나 화면이 그 위치로 스크롤되지 않게
+    st.view = needLock ? 'kid' : target;
     if (needLock) {
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* noop */ }
     }
 
     if (Object.keys(st.sheets).length === 0) {
-      var sheet = S.createSheet(st.parent.sel, null);
+      var sheet = S.createSheet(st.parent.sel, null, printMode());
       st.parent.code = sheet.code;
       S.save();
     }
@@ -1668,7 +1857,6 @@
     registerSW();
     window.scrollTo(0, 0);
 
-    // 저장돼 있던 보던 모드가 부모 화면이면 잠금부터 묻는다
     if (needLock) setTimeout(function () { requireParentLock(function () { setView(target); }); }, 340);
 
     window.addEventListener('beforeprint', fillPrintRoot);
@@ -1697,15 +1885,13 @@
       else if (e.key === ' ') { handleKey('space'); e.preventDefault(); }
       else if (e.key === 'Backspace') { handleKey('del'); e.preventDefault(); }
       else if (e.key === 'Enter') { handleKey('next'); e.preventDefault(); }
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { handleKey('next'); e.preventDefault(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { handleKey('prev'); e.preventDefault(); }
       else if (e.key === 'Tab') { handleKey('field'); e.preventDefault(); }
     });
 
-    SY.onChange(function (r) {
-      if (r && r.ok && r.changed) render();
-    });
-    if (SY.configured()) {
-      SY.syncNow().then(function (r) { if (r && r.ok) render(); });
-    }
+    SY.onChange(function (r) { if (r && r.ok && r.changed) render(); });
+    if (SY.configured()) SY.syncNow().then(function (r) { if (r && r.ok) render(); });
     window.addEventListener('hashchange', function () {
       var hh = String(location.hash || '').replace('#', '');
       if ((hh === 'kid' || hh === 'calendar' || hh === 'parent') && hh !== S.state.view) setView(hh);
@@ -1716,6 +1902,8 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
-  // 테스트용 (앱 내부 상태를 읽기만 하는 디버그 훅)
-  M.DEBUG = { version: VERSION, render: render, state: function () { return S.state; } };
+  M.DEBUG = {
+    version: VERSION, render: render, state: function () { return S.state; },
+    setPrintMode: function (m) { setPrintMode(m); }, ui: ui, refresh: refreshApp
+  };
 })();
