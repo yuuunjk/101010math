@@ -960,7 +960,8 @@
   function sumHTML(p, val, focus, ss) {
     var a = String(p.a), b = String(p.b);
     var ansLen = Math.max(String(p.ans).length, 2);
-    var cols = Math.max(a.length, b.length, ansLen);
+    // 지금 친 답이 칸 수보다 길어도 앞자리가 잘려 보이지 않게 — 친 만큼 칸을 넓힌다
+    var cols = Math.max(a.length, b.length, ansLen, String(val == null ? '' : val).length);
     var graded = !!ss.graded;
     var wrong = graded && ss.wrong && ss.wrong.indexOf(p.no) >= 0;
     var cls = 'arow' + (val === '' ? ' empty' : '') + (graded ? (wrong ? ' bad' : ' ok') : '');
@@ -1031,6 +1032,43 @@
     return horizHTML(p, ss.answers[p.no] || '', focusNo === p.no, ss);
   }
 
+  /** 1~10 번호 바 — kidHTML·부분 갱신이 같은 마크업을 쓴다 */
+  function kidBarHTML(sheet, ss, stage, focusNo) {
+    var graded = !!ss.graded;
+    var start = (stage - 1) * 10 + 1, end = stage * 10;
+    var bar = '';
+    for (var n = start; n <= end; n++) {
+      var pn = sheet.problems[n - 1];
+      var val = ss.answers[n] || (pn && pn.k === 'dv' ? ss.answers[n + 'r'] || '' : '');
+      var done = val !== '';
+      var isNow = n === focusNo;
+      var cls = 'nb';
+      if (graded) {
+        var bad = ss.wrong && ss.wrong.indexOf(n) >= 0;
+        cls += bad ? ' wrong' : ' done';
+      } else if (isNow) cls += ' now';
+      else if (done) cls += ' done';
+      bar += '<button class="' + cls + (isNow && !graded ? ' now' : '') + '" data-goto="' + n + '" aria-label="' + n + '번 문제">' +
+        '<span class="n">' + (n - start + 1) + '</span>' +
+        (graded ? '<i class="ck">' + (bad ? '✕' : '✓') + '</i>' : (done ? '<i class="ck">✓</i>' : '')) +
+        '</button>';
+    }
+    return bar;
+  }
+
+  /** 채점 버튼 모양·진행률 — 10문제를 다 쓰기 전에는 (n/10) */
+  function kidGradeInfo(sheet, ss, stage) {
+    var miss = ss.graded ? [] : emptyProblems(sheet, ss, stage);
+    var filled = 10 - miss.length;
+    var allFilled = !miss.length;
+    return {
+      filled: filled, allFilled: allFilled,
+      cls: 'grade ' + (allFilled ? 'ready' : 'pending'),
+      html: allFilled ? '<span class="em">✅</span>10문제 채점하기'
+                      : '<span class="em">✅</span>채점하기 <i class="prog">(' + filled + "/10)</i>"
+    };
+  }
+
   function kidHTML() {
     var st = S.state, kid = st.kid;
     var sheet = S.findSheet(kid.code);
@@ -1053,23 +1091,7 @@
     var fin = (sheet.progress && sheet.progress.finalStage) || 0;
 
     // 1~10 번호 바
-    var bar = '';
-    for (var n = start; n <= end; n++) {
-      var pn = sheet.problems[n - 1];
-      var val = ss.answers[n] || (pn && pn.k === 'dv' ? ss.answers[n + 'r'] || '' : '');
-      var done = val !== '';
-      var isNow = n === focusNo;
-      var cls = 'nb';
-      if (graded) {
-        var bad = ss.wrong && ss.wrong.indexOf(n) >= 0;
-        cls += bad ? ' wrong' : ' done';
-      } else if (isNow) cls += ' now';
-      else if (done) cls += ' done';
-      bar += '<button class="' + cls + (isNow && !graded ? ' now' : '') + '" data-goto="' + n + '" aria-label="' + n + '번 문제">' +
-        '<span class="n">' + (n - start + 1) + '</span>' +
-        (graded ? '<i class="ck">' + (bad ? '✕' : '✓') + '</i>' : (done ? '<i class="ck">✓</i>' : '')) +
-        '</button>';
-    }
+    var bar = kidBarHTML(sheet, ss, stage, focusNo);
 
     // 지금 풀 문제 — 서랍장
     var needSlash = !!(p && p.fr), needDot = !!((p && p.dec) || (p && p.k === 'dv' && p.dec));
@@ -1085,9 +1107,7 @@
     else note = '<b>10문제를 다 맞히면</b> 오늘 연산 끝 · 2·3단계는 안 풀어도 돼요';
 
     // 답을 다 썼는지 — 10문제를 다 쓰기 전에는 채점하지 않는다
-    var miss = graded ? [] : emptyProblems(sheet, ss, stage);
-    var filled = 10 - miss.length;
-    var allFilled = !miss.length;
+    var gi = kidGradeInfo(sheet, ss, stage);
 
     // 키패드
     var right;
@@ -1105,9 +1125,7 @@
       right = '<div class="kpad' + (extra ? ' has-aux' : '') + '">' + keys + '</div>' +
         (extra ? '<div class="kaux">' + extra + '</div>' : '') +
         '<button class="kdel" data-key="del"><span class="gl">×</span> 지우기</button>' +
-        '<button class="grade' + (allFilled ? ' ready' : ' pending') + '" data-action="grade" data-filled="' + filled + '">' +
-          (allFilled ? '<span class="em">✅</span>10문제 채점하기'
-                     : '<span class="em">✅</span>채점하기 <i class="prog">(' + filled + "/10)</i>") + '</button>' +
+        '<button class="' + gi.cls + '" data-action="grade" data-filled="' + gi.filled + '">' + gi.html + '</button>' +
         '<div class="knote">' + note + '</div>';
     } else {
       var btns = '';
@@ -1188,7 +1206,7 @@
     if (k === 'next') { moveFocus(1); return; }
     if (k === 'prev') { moveFocus(-1); return; }
     if (k === 'field') {
-      if (p.k === 'dv') { st.kid.field = field === 'q' ? 'r' : 'q'; S.save(); renderKidOnly(); }
+      if (p.k === 'dv') { st.kid.field = field === 'q' ? 'r' : 'q'; S.save(); patchKidView(); }
       return;
     }
     var key = (p.k === 'dv' && field === 'r') ? (no + 'r') : String(no);
@@ -1222,7 +1240,7 @@
       cur += k; ss.answers[key] = cur;
     } else return;
     S.save();
-    renderKidOnly();
+    patchKidView();
   }
 
   function startStage(n) {
@@ -1283,6 +1301,35 @@
     var y = window.scrollY;
     render();
     window.scrollTo(0, y);
+  }
+
+  /** 키를 누른 직후 — 키패드 버튼 DOM은 그대로 두고 답안 칸·번호 바·진행률만 갈아 끼운다.
+      매 입력마다 #kid 전체 innerHTML을 갈아엎으면 누르던 버튼이 사라져 빠른 연타가 씹힌다. */
+  function patchKidView() {
+    var kid = document.getElementById('kid');
+    var st = S.state, sheet = kidSheet();
+    if (!kid || !sheet) { renderKidOnly(); return; }
+    var stage = S.kidStageFor(sheet, st.kid.stage || 1);
+    var ss = S.stageOf(sheet, stage);
+    if (!ss.answers) ss.answers = {};
+    var start = (stage - 1) * 10 + 1, end = stage * 10;
+    var focusNo = st.kid.focus;
+    if (!(focusNo >= start && focusNo <= end)) focusNo = start;
+    var field = st.kid.field === 'r' ? 'r' : 'q';
+    var p = sheet.problems[focusNo - 1];
+    var nbar = $('.nbar', kid);
+    if (nbar) nbar.innerHTML = kidBarHTML(sheet, ss, stage, focusNo);
+    var body = $('.pc-body', kid);
+    if (body) body.innerHTML = p ? problemHTML(p, ss, focusNo, field) : '';
+    var g = $('[data-action="grade"]', kid);
+    if (g && !ss.graded) {
+      var gi = kidGradeInfo(sheet, ss, stage);
+      g.className = gi.cls;
+      g.setAttribute('data-filled', gi.filled);
+      g.innerHTML = gi.html;
+    }
+    var fbtn = $('.kaux [data-key="field"]', kid);
+    if (fbtn) fbtn.innerHTML = (field === 'q' ? '나머지 →' : '몫 →');
   }
 
   /** 빈 문제로 이동 — 몫을 썼으면 나머지 칸부터 */
@@ -1356,25 +1403,28 @@
     });
   }
 
-  function bindKid(root) {
-    $all('[data-action="go-parent"]', root).forEach(function (b) { b.addEventListener('click', function () { setView('parent'); }); });
-    $all('[data-action="go-cal"]', root).forEach(function (b) { b.addEventListener('click', function () { openCalendar('kid'); }); });
-    $all('[data-action="next-stage"]', root).forEach(function (b) { b.addEventListener('click', function () { startStage(S.state.kid.stage + 1); }); });
-    $all('[data-action="grade"]', root).forEach(function (b) { b.addEventListener('click', onGradeClick); });
-    $all('[data-action="open-code"]', root).forEach(function (b) { b.addEventListener('click', function () { openCodeModal('kid'); }); });
-    $all('[data-key]', root).forEach(function (b) {
-      b.addEventListener('click', function () { handleKey(b.getAttribute('data-key')); });
-    });
-    $all('[data-goto]', root).forEach(function (b) {
-      b.addEventListener('click', function () { focusProblem(+b.getAttribute('data-goto')); });
-    });
-    $all('[data-field]', root).forEach(function (b) {
-      b.addEventListener('click', function () {
-        var st = S.state;
-        st.kid.field = b.getAttribute('data-field') === 'r' ? 'r' : 'q';
-        S.save(); renderKidOnly();
-      });
-    });
+  /** 어린이 모드 클릭은 #view-root 한 곳에서 위임으로 받는다.
+      화면을 다시 그려도 버튼마다 리스너를 새로 붙일 필요가 없고, 연타 중에 버튼이 갈리지 않는다. */
+  function onKidClick(e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (!t.closest('#kid')) return;
+    var b;
+    if ((b = t.closest('[data-key]'))) { handleKey(b.getAttribute('data-key')); return; }
+    if ((b = t.closest('[data-goto]'))) { focusProblem(+b.getAttribute('data-goto')); return; }
+    if ((b = t.closest('[data-field]'))) {
+      var st = S.state;
+      st.kid.field = b.getAttribute('data-field') === 'r' ? 'r' : 'q';
+      S.save(); patchKidView(); return;
+    }
+    if ((b = t.closest('[data-action]'))) {
+      var act = b.getAttribute('data-action');
+      if (act === 'grade') { onGradeClick(); return; }
+      if (act === 'go-parent') { setView('parent'); return; }
+      if (act === 'go-cal') { openCalendar('kid'); return; }
+      if (act === 'next-stage') { startStage(S.state.kid.stage + 1); return; }
+      if (act === 'open-code') { openCodeModal('kid'); return; }
+    }
   }
 
   /* ========================================================== CALENDAR */
@@ -2005,7 +2055,7 @@
     bindHeader();
     var root = document.getElementById('view-root');
     if (st.view === 'calendar') { root.innerHTML = calendarHTML(); bindCalendar(root); }
-    else if (st.view === 'kid') { root.innerHTML = kidHTML(); bindKid(root); }
+    else if (st.view === 'kid') { root.innerHTML = kidHTML(); }
     else { root.innerHTML = parentHTML(); bindParent(root); }
     fitPaper();
     fillPrintRoot();
@@ -2082,6 +2132,7 @@
     document.addEventListener('click', function (e) {
       if (ui.pop && !(e.target.closest && e.target.closest('.sel'))) { ui.pop = null; render(); }
     });
+    document.getElementById('view-root').addEventListener('click', onKidClick);
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { if (ui.modal) closeModal(); else if (ui.pop) { ui.pop = null; render(); } return; }
       if (S.state.view !== 'kid' || ui.modal) return;

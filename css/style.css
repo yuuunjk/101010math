@@ -27,9 +27,12 @@
 html,body{height:100%;background:var(--bg);color:var(--ink);
   font-family:'BusanDandi','Noto Color Emoji',system-ui,sans-serif;
   font-weight:500;word-break:keep-all;-webkit-font-smoothing:antialiased;
-  font-feature-settings:"tnum" 0}
+  font-feature-settings:"tnum" 0;touch-action:manipulation}
 body{overflow-x:hidden}
-button{font-family:inherit;font-weight:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button{font-family:inherit;font-weight:inherit;color:inherit;background:none;border:0;cursor:pointer;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* 어린이 모드 키패드 — 빠른 연타(0·0 등)가 더블탭 줌으로 먹히지 않게 */
+#kid button,#kid .abox,#kid .nb{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input{font-family:inherit;color:inherit}
 a{color:inherit;text-decoration:none}
 
