@@ -1442,3 +1442,138 @@ button.link:hover{color:var(--clay)}
     font-size:clamp(15px,2.3dvh,20px)}
   #kid .knote{font-size:clamp(9.5px,1.25dvh,11px);line-height:1.4}
 }
+
+/* ============================================================================
+   어린이 모드 [오답 결과 팝업] — 1·2단계 오답 / 3단계 오답
+   - 틀린 번호만 짚어 주고 [다음 단계 바로 풀기] 버튼 하나만 크게.
+   - 팝업이 열린 동안 배경의 결과 블록(.kres)·정답 안내(.pc-foot)는 감춘다.
+   ========================================================================== */
+.rp-back{
+  position:fixed; inset:0; z-index:400;
+  background:rgba(47,42,36,.42);
+  display:flex; align-items:center; justify-content:center;
+  padding:16px;
+  -webkit-font-smoothing:antialiased;
+}
+
+.rp{
+  position:relative;
+  width:min(560px,100%);
+  background:#fff;
+  border:1px solid #E6DFD3;
+  border-radius:20px;
+  box-shadow:0 24px 60px rgba(70,55,35,.30);
+  padding:26px 28px 24px;
+  max-height:calc(100dvh - 32px);
+  overflow:auto;
+}
+
+/* 우측 상단 작은 닫기 — 유일한 보조 버튼 */
+.rp-x{
+  position:absolute; top:13px; right:13px;
+  width:32px; height:32px; border-radius:9px;
+  border:1px solid #E6DFD3; background:#fff; color:#9C9385;
+  font-size:12px; line-height:1;
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer;
+}
+
+/* ---------- 상단: N단계 결과 ---------- */
+.rp-top{display:flex; flex-direction:column; align-items:center; text-align:center; gap:9px}
+
+.rp-tag{
+  display:inline-flex; align-items:center; height:26px; padding:0 11px;
+  border-radius:999px; background:#F7EAE2; border:1px solid #EAD2C4;
+  font-size:12px; font-weight:700; color:#B96A46; letter-spacing:.02em;
+}
+
+.rp-score{display:flex; align-items:baseline; justify-content:center; gap:5px; margin-top:1px}
+.rp-score b{font-size:46px; font-weight:700; line-height:1; color:#B96A46; letter-spacing:-.02em}
+.rp-score .sl{font-size:19px; font-weight:700; color:#C29A85; letter-spacing:.01em}
+.rp-score .txt{font-size:21px; font-weight:700; color:#2F2A24; margin-left:7px; letter-spacing:-.01em}
+
+.rp-cheer{font-size:13.5px; font-weight:500; color:#6E6559; line-height:1.5}
+
+/* ---------- 가운데: 틀린 번호 짚어 주기 ---------- */
+.rp-panel{
+  margin-top:20px;
+  background:#FBF8F2;
+  border:1px solid #EFE9DE;
+  border-radius:14px;
+  padding:15px 16px 14px;
+}
+
+.rp-cap{font-size:13px; font-weight:500; color:#6E6559; text-align:center; line-height:1.5}
+.rp-cap b{font-size:15px; font-weight:700; color:#B96A46; margin:0 1px}
+
+.rp-nums{
+  margin-top:11px;
+  display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:7px;
+}
+
+.rp-num{
+  height:47px; border-radius:10px;
+  background:#fff; border:1px solid #DCE7D6;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+}
+.rp-num .n{font-size:16px; font-weight:700; line-height:1; color:#4F6B54; font-variant-numeric:tabular-nums}
+.rp-num .ck{width:15px; height:15px; display:block; padding:2.5px; border-radius:50%; background:#5E8468; color:#fff}
+
+.rp-num.bad{
+  background:#B96A46; border-color:#A85C3B;
+  box-shadow:0 0 0 3px #F7EAE2, 0 3px 9px rgba(150,90,60,.22);
+}
+.rp-num.bad .n{font-size:18px; color:#fff}
+.rp-num.bad .ck{width:16px; height:16px; padding:3px; background:#fff; color:#B96A46}
+
+.rp-note{margin-top:10px; font-size:11.5px; font-weight:500; color:#9C9385; text-align:center; line-height:1.5}
+
+/* ---------- 하단: 버튼 하나만 (3단계는 확인 / 연산 달력 보기 두 개) ---------- */
+.rp-go{
+  margin-top:18px; width:100%; height:60px;
+  border-radius:14px; border:1px solid #A85C3B;
+  background:#B96A46; color:#fff;
+  font-size:17px; font-weight:700; letter-spacing:.005em;
+  display:flex; align-items:center; justify-content:center; gap:9px;
+  box-shadow:0 8px 18px rgba(160,100,70,.26);
+  cursor:pointer; white-space:nowrap;
+}
+.rp-go .ar{font-size:18px; line-height:1}
+
+.rp-btns{display:flex; gap:8px; margin-top:18px}
+.rp-btns .rp-go{margin-top:0; flex:1; min-width:0}
+.rp-alt{
+  flex:1; min-width:0; height:60px;
+  border-radius:14px; border:1px solid #E6DFD3;
+  background:#fff; color:#6E6559;
+  font-size:17px; font-weight:700;
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer; white-space:nowrap;
+}
+.rp-alt:hover{border-color:#D8CFC0; background:#FBF8F2}
+
+/* 팝업이 열린 동안 배경의 결과 블록·정답 안내는 숨긴다 */
+body.rp-open #kid .kres,
+body.rp-open #kid .pc-foot{visibility:hidden}
+
+/* ---------- 폰 세로 ---------- */
+@media (max-width:520px){
+  .rp-back{padding:10px}
+  .rp{padding:22px 20px 20px; border-radius:18px}
+  .rp-x{top:11px; right:11px; width:30px; height:30px}
+  .rp-score b{font-size:42px}
+  .rp-score .sl{font-size:17px}
+  .rp-score .txt{font-size:19px; margin-left:6px}
+  .rp-cheer{font-size:13px}
+  .rp-panel{margin-top:16px; padding:14px 14px 13px}
+  .rp-nums{grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; margin-top:10px}
+  .rp-num{height:54px; border-radius:11px}
+  .rp-num .n{font-size:19px}
+  .rp-num .ck{width:16px; height:16px; padding:3px}
+  .rp-num.bad .n{font-size:21px}
+  .rp-num.bad .ck{width:17px; height:17px; padding:3.2px}
+  .rp-note{font-size:11px}
+  .rp-go{margin-top:16px; height:58px; font-size:16.5px; border-radius:13px}
+  .rp-btns{margin-top:16px; gap:7px}
+  .rp-alt{height:58px; font-size:15.5px; border-radius:13px}
+}

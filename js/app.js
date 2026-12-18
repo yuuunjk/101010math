@@ -1267,7 +1267,12 @@
     S.touchSheet(sheet);
     SY.schedule();
     if (correct === 10) chime('praise'); else if (stage === 3) chime('soft');
-    st.kid.focus = wrong.length ? wrong[0] : (stage - 1) * 10 + 1;
+    // 오답 결과 팝업이 열린 동안 배경에 정답이 드러나지 않게 — 첫 맞은 문제(없으면 단계 첫 문제)로 둔다
+    var focusNext = (stage - 1) * 10 + 1;
+    for (var fi = (stage - 1) * 10 + 1; fi <= stage * 10; fi++) {
+      if (wrong.indexOf(fi) < 0) { focusNext = fi; break; }
+    }
+    st.kid.focus = focusNext;
     st.kid.field = 'q';
     S.save();
     renderKidOnly();
@@ -1478,39 +1483,80 @@
   }
   function closeModal() {
     document.getElementById('modal-root').innerHTML = '';
+    document.body.classList.remove('rp-open');
     ui.modal = null;
   }
 
-  function showResultModal(info) {
-    var stage = info.stage, correct = info.correct, wrong = info.wrong || [], fin = info.fin || 0;
-    var cls = 'result', big, badge, sub, btns = '';
-    if (correct === 10) {
-      big = '10<span>/ 10</span>';
-      badge = fin === 3 ? '🎉 오늘 연산 끝!' : '✓ 오늘 연산 끝!';
-      if (stage === 1) sub = '1단계 10문제를 모두 맞혔어요<br>2·3단계 20문제는 안 풀어도 돼요';
-      else if (stage === 2) sub = '2단계 10문제까지 모두 맞혔어요<br>오늘은 여기서 끝내도 돼요';
-      else sub = '3단계 10문제까지 모두 맞혔어요<br>오늘의 세 단계를 다 마쳤어요';
-      btns = '<button class="btn primary" data-r="close">확인</button><button class="btn" data-r="cal">연산 달력 보기</button>';
-    } else if (stage < 3) {
-      cls += ' bad';
-      big = correct + '<span>/ 10</span>';
-      badge = wrong.length + '개 틀렸어요';
-      sub = '틀린 문제: ' + wrong.join(', ') + '번<br>' + (stage + 1) + '단계(' + (stage * 10 + 1) + '~' + (stage + 1) * 10 + '번) 10문제가 열렸어요';
-      btns = '<button class="btn" data-r="close">틀린 문제 보기</button><button class="btn primary" data-r="next">' + (stage + 1) + '단계 풀기 →</button>';
-    } else {
-      cls += ' bad';
-      big = correct + '<span>/ 10</span>';
-      badge = '오늘 연산 끝!';
-      sub = '3단계까지 풀었어요<br>틀린 문제: ' + wrong.join(', ') + '번 · 오늘은 여기까지예요';
-      btns = '<button class="btn primary" data-r="close">확인</button><button class="btn" data-r="cal">연산 달력 보기</button>';
+  var KOR_CNT = ['', '하나', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
+
+  /** 오답 결과 팝업 — 틀린 번호만 짚어 주고 다음 단계 바로 풀기 버튼 하나만 (3단계는 확인·연산 달력 보기) */
+  function showWrongResultPopup(info) {
+    var stage = info.stage, correct = info.correct, wrong = info.wrong || [];
+    var start = (stage - 1) * 10 + 1;
+    var localWrong = wrong.map(function (n) { return n - start + 1; }).sort(function (a, b) { return a - b; });
+    var nWrong = localWrong.length;
+    var numTxt = localWrong.map(function (n) { return n + '번'; }).join(', ');
+    var cap = nWrong === 1
+      ? '틀린 문제는 <b>' + numTxt + '</b> 하나예요'
+      : '틀린 문제는 <b>' + numTxt + '</b> ' + (KOR_CNT[nWrong] || nWrong) + ' 문제예요';
+    var note = '정답은 알려주지 않아요 · 종이 시험지 ' + numTxt + '을 다시 풀어 봐요';
+    var ickOk = '<svg class="ck" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.3 4.7 9 10 3.1" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    var ickNo = '<svg class="ck" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 3.2 8.8 8.8M8.8 3.2 3.2 8.8" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"/></svg>';
+    var chips = '';
+    for (var i = 1; i <= 10; i++) {
+      var bad = localWrong.indexOf(i) >= 0;
+      chips += '<div class="rp-num' + (bad ? ' bad' : '') + '"><span class="n">' + i + '</span>' + (bad ? ickNo : ickOk) + '</div>';
     }
+    var btns;
+    if (stage < 3) {
+      btns = '<button class="rp-go" type="button" data-r="next">' + (stage + 1) + '단계 (' + (stage * 10 + 1) + '~' + (stage + 1) * 10 + '번) 바로 풀기 <span class="ar">→</span></button>';
+    } else {
+      btns = '<div class="rp-btns"><button class="rp-go" type="button" data-r="close">확인</button><button class="rp-alt" type="button" data-r="cal">연산 달력 보기</button></div>';
+    }
+    var root = document.getElementById('modal-root');
+    root.innerHTML = '<div class="rp-back"><div class="rp" role="dialog" aria-modal="true" aria-label="' + stage + '단계 결과">' +
+      '<button class="rp-x" type="button" data-r="close" aria-label="닫기">✕</button>' +
+      '<div class="rp-top">' +
+        '<span class="rp-tag">' + stage + '단계 결과</span>' +
+        '<div class="rp-score"><b>' + correct + '</b><span class="sl">/ 10</span><span class="txt">맞았어요!</span></div>' +
+        '<div class="rp-cheer">아쉽다! ' + nWrong + '문제만 더 힘내 볼까요?</div>' +
+      '</div>' +
+      '<div class="rp-panel">' +
+        '<div class="rp-cap">' + cap + '</div>' +
+        '<div class="rp-nums">' + chips + '</div>' +
+        '<div class="rp-note">' + note + '</div>' +
+      '</div>' +
+      btns +
+    '</div></div>';
+    document.body.classList.add('rp-open');
+    ui.modal = { type: 'result' };
+    $all('[data-r]', root).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var r = b.getAttribute('data-r');
+        if (r === 'next') { startStage(stage + 1); return; }
+        closeModal();
+        if (r === 'cal') { openCalendar('kid'); }
+      });
+    });
+  }
+
+  function showResultModal(info) {
+    var stage = info.stage, correct = info.correct, fin = info.fin || 0;
+    if (correct < 10) { showWrongResultPopup(info); return; }
+    var big, badge, sub, btns = '';
+    big = '10<span>/ 10</span>';
+    badge = fin === 3 ? '🎉 오늘 연산 끝!' : '✓ 오늘 연산 끝!';
+    if (stage === 1) sub = '1단계 10문제를 모두 맞혔어요<br>2·3단계 20문제는 안 풀어도 돼요';
+    else if (stage === 2) sub = '2단계 10문제까지 모두 맞혔어요<br>오늘은 여기서 끝내도 돼요';
+    else sub = '3단계 10문제까지 모두 맞혔어요<br>오늘의 세 단계를 다 마쳤어요';
+    btns = '<button class="btn primary" data-r="close">확인</button><button class="btn" data-r="cal">연산 달력 보기</button>';
     var root = modalShell(
       '<div class="mb">' +
         '<div class="big">' + big + '</div>' +
         '<span class="badge-ok">' + badge + '</span>' +
         '<div class="sub">' + sub + '</div>' +
         '<div class="row-btns">' + btns + '</div>' +
-      '</div>', cls);
+      '</div>', 'result');
     ui.modal = { type: 'result' };
     $all('[data-r]', root).forEach(function (b) {
       b.addEventListener('click', function () {
