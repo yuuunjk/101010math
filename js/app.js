@@ -1132,9 +1132,9 @@
     if (!graded) {
       var keys = '';
       for (var k = 1; k <= 9; k++) keys += '<button class="k" data-key="' + k + '">' + k + '</button>';
-      keys += '<button class="k fn" data-key="prev"><span class="ar">←</span> 이전</button>' +
+      keys += '<button class="k fn" data-key="prev"><span class="ar">←</span> 이전 문제</button>' +
         '<button class="k" data-key="0">0</button>' +
-        '<button class="k fn" data-key="next">다음 <span class="ar">→</span></button>';
+        '<button class="k fn" data-key="next">다음 문제 <span class="ar">→</span></button>';
       var extra = '';
       if (needDot) extra += '<button class="k fn aux" data-key=".">점 (.)</button>';
       if (needSlash) extra += '<button class="k fn aux" data-key="/">/ 분수</button>';
@@ -1142,7 +1142,7 @@
       if (needField) extra += '<button class="k fn aux" data-key="field">' + (field === 'q' ? '나머지 →' : '몫 →') + '</button>';
       right = '<div class="kpad' + (extra ? ' has-aux' : '') + '">' + keys + '</div>' +
         (extra ? '<div class="kaux">' + extra + '</div>' : '') +
-        '<button class="kdel" data-key="del"><span class="gl">×</span> 지우기</button>' +
+        '<button class="kdel" data-key="del"><span class="gl">×</span> 숫자 지우기</button>' +
         '<button class="' + gi.cls + '" data-action="grade" data-filled="' + gi.filled + '">' + gi.html + '</button>' +
         '<div class="knote">' + note + '</div>';
     } else {

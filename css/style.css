@@ -1636,3 +1636,17 @@ body.rp-open #kid .pc-foot{visibility:hidden}
   #kid .kres .grade{flex:0 0 clamp(38px,6.4dvh,54px);font-size:clamp(12px,1.9dvh,15px)}
   #kid .kres .wide{height:clamp(32px,5.4dvh,42px);font-size:clamp(11px,1.6dvh,13px)}
 }
+
+/* ============================================================================
+   r8 — 키패드 버튼 문구(← 이전 문제 · 다음 문제 → · × 숫자 지우기)가
+   좁은 키패드 칸에서도 한 줄로 들어가게 글자 크기만 미세 조정
+   (폰 412×915 이하 · 태블릿 세로 720~1239px)
+   ========================================================================== */
+@media (max-width:719px){
+  #kid .kpad .k.fn{font-size:8px;gap:1px;white-space:nowrap}
+  #kid .kpad .k.fn .ar{font-size:8.5px}
+}
+@media (min-width:720px) and (max-width:1239px) and (min-height:761px){
+  #kid .kpad .k.fn{font-size:clamp(11.5px,1.7vw,15px);white-space:nowrap}
+  #kid .kpad .k.fn .ar{font-size:1.13em}
+}
