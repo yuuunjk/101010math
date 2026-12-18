@@ -1,18 +1,19 @@
 /* 11math · 텐텐텐 연산 챌린지 v1.1.0
-   앱 껍데기(HTML·CSS·JS·글꼴·아이콘)를 캐시하고, 화면(navigation)은 네트워크를 먼저 본다.
-   → 새 버전을 올리면 다음에 열 때 바로 반영되고, 오프라인에서는 마지막 화면이 열린다.
+   HTML·CSS·JS(앱 껍데기)는 **네트워크 먼저** — 새 배포가 캐시에 막히지 않고 다음에 열 때 바로 반영된다.
+   네트워크가 안 되면 마지막으로 받아 둔 캐시로 연다(오프라인).
+   글꼴·아이콘은 바뀌지 않으니 캐시 먼저(없으면 네트워크).
    구글 시트 동기화(script.google.com 등 외부 POST)는 서비스 워커를 거치지 않는다. */
-const CACHE = '101010math-v1.1.0-r6';
+const CACHE = '101010math-v1.1.0-r7';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './css/style.css',
-  './js/curriculum.js',
-  './js/generator.js',
-  './js/store.js',
-  './js/sync.js',
-  './js/app.js',
+  './css/style.css?v=r7',
+  './js/curriculum.js?v=r7',
+  './js/generator.js?v=r7',
+  './js/store.js?v=r7',
+  './js/sync.js?v=r7',
+  './js/app.js?v=r7',
   './fonts/busanM.woff2',
   './fonts/busanB.woff2',
   './icons/icon-192.png?v=3',
@@ -43,25 +44,41 @@ self.addEventListener('message', (e) => {
   if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
+/** 화면을 이루는 코드(HTML·CSS·JS·매니페스트)인지 — 이들은 항상 네트워크 먼저 */
+function isFreshAsset(url) {
+  const p = url.pathname;
+  return /\.(?:html|css|js|webmanifest)$/.test(p) || p.endsWith('/');
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
 
-  if (req.mode === 'navigate') {
+  // 1) 문서 열기·HTML/CSS/JS — 네트워크 먼저(HTTP 캐시도 건너뛰고 확인), 실패할 때만 캐시
+  if (req.mode === 'navigate' || isFreshAsset(url)) {
     e.respondWith(
-      fetch(req)
+      fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('./index.html', copy)).catch(() => {});
+          if (res && res.ok) {
+            const copy = res.clone();
+            const key = req.mode === 'navigate' ? './index.html' : req;
+            caches.open(CACHE).then((c) => c.put(key, copy)).catch(() => {});
+          }
           return res;
         })
-        .catch(() => caches.match('./index.html').then((r) => r || caches.match('./')))
+        .catch(() => {
+          if (req.mode === 'navigate') {
+            return caches.match('./index.html').then((r) => r || caches.match('./'));
+          }
+          return caches.match(req).then((r) => r || caches.match(req, { ignoreSearch: true }));
+        })
     );
     return;
   }
 
+  // 2) 글꼴·아이콘 — 캐시 먼저, 없으면 네트워크
   e.respondWith(
     caches.match(req).then((hit) => {
       const net = fetch(req)

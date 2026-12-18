@@ -289,7 +289,7 @@
         st.kid.code = (st.parent.code && st.sheets[st.parent.code]) ? st.parent.code : (list[0] ? list[0].code : null);
       }
       var ks = st.kid.code && st.sheets[st.kid.code];
-      if (ks) st.kid.stage = S.kidStageFor(ks, st.kid.stage || 1);
+      if (ks) kidPos(ks);
     }
     st.view = view;
     ui.pop = null;
@@ -1069,6 +1069,24 @@
     };
   }
 
+  /** 어린이 모드 위치 — 열린 단계 안, 그 단계 1~10번 안으로 맞춘다.
+      기기 동기화·초기화로 문제지 진행이 바뀌면 저장돼 있던 단계·번호가 어긋나(예: 2단계 번호를 1단계 화면에서)
+      화면과 키 입력이 서로 다른 문제를 보게 된다. 화면·키 입력·채점이 모두 이 한 곳을 거친다. */
+  function kidPos(sheet) {
+    var st = S.state;
+    var want = Number(st.kid.stage);
+    var stage = S.kidStageFor(sheet, isFinite(want) ? want : 1);
+    var start = (stage - 1) * 10 + 1, end = stage * 10;
+    var focus = Number(st.kid.focus);
+    if (!isFinite(focus) || focus < start || focus > end) focus = start;
+    var p = sheet.problems[focus - 1];
+    var field = (st.kid.field === 'r' && p && p.k === 'dv') ? 'r' : 'q';
+    var changed = (st.kid.stage !== stage || st.kid.focus !== focus || st.kid.field !== field);
+    st.kid.stage = stage; st.kid.focus = focus; st.kid.field = field;
+    if (changed) S.save();
+    return { stage: stage, start: start, end: end, focus: focus, field: field, changed: changed };
+  }
+
   function kidHTML() {
     var st = S.state, kid = st.kid;
     var sheet = S.findSheet(kid.code);
@@ -1079,14 +1097,14 @@
         '<button class="btn primary" data-action="go-parent">👩 부모 모드로 가기</button></div></div>';
     }
     var sel = sheet.sel, u = C.unit(sel.unitKey);
-    var stage = S.kidStageFor(sheet, kid.stage || 1);
+    var pos = kidPos(sheet);
+    var stage = pos.stage;
     var ss = S.stageOf(sheet, stage);
     if (!ss.answers) ss.answers = {};
     var graded = !!ss.graded;
-    var start = (stage - 1) * 10 + 1, end = stage * 10;
-    if (!(kid.focus >= start && kid.focus <= end)) kid.focus = start;
-    var focusNo = kid.focus;
-    var field = kid.field === 'r' ? 'r' : 'q';
+    var start = pos.start, end = pos.end;
+    var focusNo = pos.focus;
+    var field = pos.field;
     var p = sheet.problems[focusNo - 1];
     var fin = (sheet.progress && sheet.progress.finalStage) || 0;
 
@@ -1180,18 +1198,18 @@
 
   function moveFocus(dir) {
     var st = S.state, sheet = kidSheet(); if (!sheet) return;
-    var stage = st.kid.stage, start = (stage - 1) * 10 + 1, end = stage * 10;
-    var n = st.kid.focus + dir;
-    if (n > end) n = end;
-    if (n < start) n = start;
+    var pos = kidPos(sheet);
+    var n = pos.focus + dir;
+    if (n > pos.end) n = pos.end;
+    if (n < pos.start) n = pos.start;
     st.kid.focus = n; st.kid.field = 'q';
     S.save();
     renderKidOnly();
   }
   function focusProblem(no) {
     var st = S.state, sheet = kidSheet(); if (!sheet) return;
-    var stage = st.kid.stage, start = (stage - 1) * 10 + 1, end = stage * 10;
-    if (no < start || no > end) return;
+    var pos = kidPos(sheet);
+    if (no < pos.start || no > pos.end) return;
     st.kid.focus = no; st.kid.field = 'q';
     S.save();
     renderKidOnly();
@@ -1199,10 +1217,11 @@
 
   function handleKey(k) {
     var st = S.state, sheet = kidSheet(); if (!sheet) return;
-    var stage = st.kid.stage, ss = S.stageOf(sheet, stage);
+    var pos = kidPos(sheet);
+    var stage = pos.stage, ss = S.stageOf(sheet, stage);
     if (ss.graded) return;
-    var no = st.kid.focus, p = sheet.problems[no - 1]; if (!p) return;
-    var field = st.kid.field === 'r' ? 'r' : 'q';
+    var no = pos.focus, p = sheet.problems[no - 1]; if (!p) return;
+    var field = pos.field;
     if (k === 'next') { moveFocus(1); return; }
     if (k === 'prev') { moveFocus(-1); return; }
     if (k === 'field') {
@@ -1244,7 +1263,8 @@
   }
 
   function startStage(n) {
-    var st = S.state;
+    var st = S.state, sheet = kidSheet();
+    if (sheet) n = S.kidStageFor(sheet, n);
     st.kid.stage = n; st.kid.focus = (n - 1) * 10 + 1; st.kid.field = 'q';
     S.save();
     closeModal();
@@ -1254,7 +1274,8 @@
 
   function gradeCurrent() {
     var st = S.state, sheet = kidSheet(); if (!sheet) return;
-    var stage = st.kid.stage, ss = S.stageOf(sheet, stage);
+    var pos = kidPos(sheet);
+    var stage = pos.stage, ss = S.stageOf(sheet, stage);
     if (ss.graded) return;
     // 안전장치 — 답을 다 쓰지 않았으면 절대 채점하지 않고 그 문제로 데려간다
     var miss = emptyProblems(sheet, ss, stage);
@@ -1309,13 +1330,13 @@
     var kid = document.getElementById('kid');
     var st = S.state, sheet = kidSheet();
     if (!kid || !sheet) { renderKidOnly(); return; }
-    var stage = S.kidStageFor(sheet, st.kid.stage || 1);
+    var pos = kidPos(sheet);
+    var stage = pos.stage;
     var ss = S.stageOf(sheet, stage);
     if (!ss.answers) ss.answers = {};
-    var start = (stage - 1) * 10 + 1, end = stage * 10;
-    var focusNo = st.kid.focus;
-    if (!(focusNo >= start && focusNo <= end)) focusNo = start;
-    var field = st.kid.field === 'r' ? 'r' : 'q';
+    if (ss.graded || !$('.kpad', kid)) { renderKidOnly(); return; }
+    var focusNo = pos.focus;
+    var field = pos.field;
     var p = sheet.problems[focusNo - 1];
     var nbar = $('.nbar', kid);
     if (nbar) nbar.innerHTML = kidBarHTML(sheet, ss, stage, focusNo);
@@ -1335,7 +1356,8 @@
   /** 빈 문제로 이동 — 몫을 썼으면 나머지 칸부터 */
   function gotoEmptyProblem(no) {
     var st = S.state, sheet = kidSheet(); if (!sheet) return;
-    var ss = S.stageOf(sheet, st.kid.stage), p = sheet.problems[no - 1];
+    var pos = kidPos(sheet);
+    var ss = S.stageOf(sheet, pos.stage), p = sheet.problems[no - 1];
     st.kid.focus = no;
     st.kid.field = (p && p.k === 'dv' && String(ss.answers[no] || '').trim() !== '') ? 'r' : 'q';
     S.save();
@@ -1346,7 +1368,8 @@
   /** ✅ 채점하기 — 하나라도 비어 있으면 안내 + 이동, 다 썼으면 검토 팝업 */
   function onGradeClick() {
     var st = S.state, sheet = kidSheet(); if (!sheet) return;
-    var stage = st.kid.stage, ss = S.stageOf(sheet, stage);
+    var pos = kidPos(sheet);
+    var stage = pos.stage, ss = S.stageOf(sheet, stage);
     if (ss.graded) return;
     var miss = emptyProblems(sheet, ss, stage);
     if (miss.length) { gotoEmptyProblem(miss[0]); return; }
@@ -1356,7 +1379,8 @@
   /** 2단계 확인 — 1~10번 문제와 내가 쓴 답을 보여 주고 한 번 더 누르게 한다 */
   function openReviewModal() {
     var st = S.state, sheet = kidSheet(); if (!sheet) return;
-    var stage = st.kid.stage, ss = S.stageOf(sheet, stage);
+    var pos = kidPos(sheet);
+    var stage = pos.stage, ss = S.stageOf(sheet, stage);
     var start = (stage - 1) * 10 + 1, end = stage * 10;
     var cards = '';
     for (var n = start; n <= end; n++) {
@@ -2110,6 +2134,7 @@
       st.kid.code = (st.parent.code && st.sheets[st.parent.code]) ? st.parent.code : (list[0] ? list[0].code : null);
       if (st.kid.code) st.kid.stage = S.kidStageFor(st.sheets[st.kid.code], 1);
     }
+    if (st.kid.code && st.sheets[st.kid.code]) kidPos(st.sheets[st.kid.code]);
 
     render();
     registerSW();
