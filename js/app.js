@@ -605,6 +605,7 @@
                 '<div class="lk-f"><input class="lk-in" id="lk-in" value="' + esc(info.sheet ? info.sheet.code : '') + '" placeholder="예: 261217-A1" autocomplete="off" spellcheck="false"><button class="lk-b" data-action="lookup">확인</button></div>' +
                 '<div class="lk-t">문제지 오른쪽 위 번호를 넣으면 같은 30문제가 떠서 1단계 답만 입력하면 돼요.</div>' +
                 '<div class="lk-msg" id="lk-msg"></div>' +
+                '<div class="lk-rst"><button class="rst-b" type="button" data-action="reset-answers">↺ 오늘의 답안 초기화하기</button></div>' +
               '</div>' +
             '</div>' +
             '<div class="card c-side c-recent">' +
@@ -802,6 +803,11 @@
     }
     if (bl) bl.addEventListener('click', lookup);
     if (inp) inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') lookup(); });
+    var br = $('[data-action="reset-answers"]', root);
+    if (br) br.addEventListener('click', function () {
+      var typed = String((inp && inp.value) || '').trim().toUpperCase();
+      openResetModal(typed || String(S.state.parent.code || '').trim().toUpperCase());
+    });
     bindStreak(root);
   }
 
@@ -843,6 +849,36 @@
     });
   }
 
+  /* 오늘의 답안 초기화 — 실수 방지로 한 번 더 확인한다 */
+  function openResetModal(code) {
+    code = String(code || '').trim().toUpperCase();
+    var s = code ? S.findSheet(code) : null;
+    if (!s) { toast(code ? '그 문제번호를 찾을 수 없어요.' : '초기화할 오늘의 문제지가 없어요. 먼저 문제지를 만들어 주세요.', 3000); return; }
+    var stt = S.sheetStatus(s);
+    var html = '<div class="mh"><b>오늘의 답안 초기화</b><button class="mx" data-mx aria-label="닫기">✕</button></div>' +
+      '<div class="mb rstm">' +
+        '<div class="rst-no">' + esc(s.code) + '</div>' +
+        '<div class="rst-sub">' + esc(dateLabel(s.date) + ' · ' + C.typeShort(s.sel) + ' · ' + stt.text) + '</div>' +
+        '<div class="rst-q">오늘 문제지(문제번호)의 답안과 채점 기록을 초기화하고 1단계부터 다시 시작할까요?</div>' +
+        '<div class="rst-warn">쓴 답·채점 결과·오늘 달력 기록이 지워져요. 되돌릴 수 없어요.</div>' +
+        '<div class="row-btns"><button class="btn" type="button" data-rs="no">취소</button>' +
+        '<button class="btn danger" type="button" data-rs="yes">초기화하기</button></div>' +
+      '</div>';
+    var root = modalShell(html, 'rst-conf');
+    ui.modal = { type: 'reset' };
+    $all('[data-rs]', root).forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (b.getAttribute('data-rs') !== 'yes') { closeModal(); return; }
+        var ok = S.resetSheet(code);
+        closeModal();
+        if (!ok) { toast('그 문제번호를 찾을 수 없어요.'); render(); return; }
+        SY.schedule();
+        render();
+        toast('답안을 초기화했어요. 어린이 모드에서 1단계 1번부터 다시 풀 수 있어요.', 3400);
+      });
+    });
+  }
+
   async function doLookupKid(code, msgEl) {
     var sheet = S.findSheet(code);
     if (!sheet && SY.configured()) {
@@ -878,6 +914,46 @@
     if (p.k === 'dv') return 3;
     if (p.fr) { var f = G.fracOf(p), r = G.reduceFrac(f[0], f[1]); return String(r[0]).length + (r[1] > 1 ? 3 : 0); }
     return String(p.ans == null ? '' : p.ans).length;
+  }
+
+  /** 답 칸이 다 채워졌는지 — 나눗셈은 몫과 나머지 둘 다. 쓰다 만 "/"·"." 는 아직 안 쓴 것으로 본다 */
+  function answerFilled(ss, p) {
+    if (!p) return false;
+    function ok(v) {
+      v = String(v == null ? '' : v).trim();
+      if (!v) return false;
+      return !/[\/\.]$/.test(v);
+    }
+    if (p.k === 'dv') return ok(ss.answers[p.no]) && ok(ss.answers[p.no + 'r']);
+    return ok(ss.answers[p.no]);
+  }
+
+  /** 이 단계 10문제 중 아직 안 쓴 번호들 (앞에서부터) */
+  function emptyProblems(sheet, ss, stage) {
+    var start = (stage - 1) * 10 + 1, miss = [];
+    for (var n = start; n < start + 10; n++) {
+      if (!answerFilled(ss, sheet.problems[n - 1])) miss.push(n);
+    }
+    return miss;
+  }
+
+  /** 검토 팝업용 — '18/11' 같은 분수를 위아래로 쌓아 보여 준다 */
+  function fracTextHTML(text) {
+    return String(text == null ? '' : text).split(/(\d+\s*\/\s*\d+)/).map(function (part) {
+      var m = /^(\d+)\s*\/\s*(\d+)$/.exec(part);
+      if (!m) return esc(part);
+      return '<span class="fr"><b>' + m[1] + '</b><i>' + m[2] + '</i></span>';
+    }).join('');
+  }
+
+  /** 검토 팝업·문제 카드에 쓰는 문제 식 한 줄 */
+  function problemExprText(p) {
+    if (!p) return '';
+    var base;
+    if (p.k === 'dv') base = p.dvd + ' ÷ ' + p.dvs;
+    else if (p.k === 'v' && p.f !== 'h') base = p.a + ' ' + p.o + ' ' + p.b;
+    else base = p.e;
+    return base + (p.suf ? ' ' + p.suf : '');
   }
 
   /** 세로셈 — 문제 두 줄과 답 줄이 같은 칸 그리드 (자릿수 칼정렬) */
@@ -1008,6 +1084,11 @@
     else if (needSlash) note = '<b>약분해서 기약분수로</b> · 가분수는 대분수로(공백 키)';
     else note = '<b>10문제를 다 맞히면</b> 오늘 연산 끝 · 2·3단계는 안 풀어도 돼요';
 
+    // 답을 다 썼는지 — 10문제를 다 쓰기 전에는 채점하지 않는다
+    var miss = graded ? [] : emptyProblems(sheet, ss, stage);
+    var filled = 10 - miss.length;
+    var allFilled = !miss.length;
+
     // 키패드
     var right;
     if (!graded) {
@@ -1024,7 +1105,9 @@
       right = '<div class="kpad' + (extra ? ' has-aux' : '') + '">' + keys + '</div>' +
         (extra ? '<div class="kaux">' + extra + '</div>' : '') +
         '<button class="kdel" data-key="del"><span class="gl">×</span> 지우기</button>' +
-        '<button class="grade" data-action="grade">✅ 채점하기</button>' +
+        '<button class="grade' + (allFilled ? ' ready' : ' pending') + '" data-action="grade" data-filled="' + filled + '">' +
+          (allFilled ? '<span class="em">✅</span>10문제 채점하기'
+                     : '<span class="em">✅</span>채점하기 <i class="prog">(' + filled + "/10)</i>") + '</button>' +
         '<div class="knote">' + note + '</div>';
     } else {
       var btns = '';
@@ -1155,6 +1238,9 @@
     var st = S.state, sheet = kidSheet(); if (!sheet) return;
     var stage = st.kid.stage, ss = S.stageOf(sheet, stage);
     if (ss.graded) return;
+    // 안전장치 — 답을 다 쓰지 않았으면 절대 채점하지 않고 그 문제로 데려간다
+    var miss = emptyProblems(sheet, ss, stage);
+    if (miss.length) { gotoEmptyProblem(miss[0]); return; }
     var probs = sheet.problems.slice((stage - 1) * 10, stage * 10);
     var wrong = [], correct = 0;
     probs.forEach(function (p) {
@@ -1194,11 +1280,82 @@
     window.scrollTo(0, y);
   }
 
+  /** 빈 문제로 이동 — 몫을 썼으면 나머지 칸부터 */
+  function gotoEmptyProblem(no) {
+    var st = S.state, sheet = kidSheet(); if (!sheet) return;
+    var ss = S.stageOf(sheet, st.kid.stage), p = sheet.problems[no - 1];
+    st.kid.focus = no;
+    st.kid.field = (p && p.k === 'dv' && String(ss.answers[no] || '').trim() !== '') ? 'r' : 'q';
+    S.save();
+    renderKidOnly();
+    toast('아직 안 쓴 문제가 있어요! (' + no + '번)', 2600);
+  }
+
+  /** ✅ 채점하기 — 하나라도 비어 있으면 안내 + 이동, 다 썼으면 검토 팝업 */
+  function onGradeClick() {
+    var st = S.state, sheet = kidSheet(); if (!sheet) return;
+    var stage = st.kid.stage, ss = S.stageOf(sheet, stage);
+    if (ss.graded) return;
+    var miss = emptyProblems(sheet, ss, stage);
+    if (miss.length) { gotoEmptyProblem(miss[0]); return; }
+    openReviewModal();
+  }
+
+  /** 2단계 확인 — 1~10번 문제와 내가 쓴 답을 보여 주고 한 번 더 누르게 한다 */
+  function openReviewModal() {
+    var st = S.state, sheet = kidSheet(); if (!sheet) return;
+    var stage = st.kid.stage, ss = S.stageOf(sheet, stage);
+    var start = (stage - 1) * 10 + 1, end = stage * 10;
+    var cards = '';
+    for (var n = start; n <= end; n++) {
+      var p = sheet.problems[n - 1]; if (!p) continue;
+      var ans;
+      if (p.k === 'dv') {
+        var qv = String(ss.answers[n] || '').trim(), rv = String(ss.answers[n + 'r'] || '').trim();
+        ans = esc(qv) + '<i>나머지 ' + esc(rv) + '</i>';
+      } else {
+        ans = fracTextHTML(String(ss.answers[n] || '').trim());
+      }
+      cards += '<button class="rv" type="button" data-rv-no="' + n + '">' +
+        '<span class="rno">' + (n - start + 1) + '</span>' +
+        '<span class="rb"><span class="rq">' + fracTextHTML(problemExprText(p)) + '</span>' +
+        '<span class="ra">' + ans + '</span></span>' +
+        '</button>';
+    }
+    var html = '<div class="mh"><b>답을 확인해요</b><button class="mx" data-mx aria-label="닫기">✕</button></div>' +
+      '<div class="mb rvm">' +
+        '<div class="rv-sub">' + stage + '단계 ' + start + '~' + end + '번 · 고칠 문제는 번호를 눌러요</div>' +
+        '<div class="rv-grid">' + cards + '</div>' +
+        '<div class="row-btns"><button class="btn" type="button" data-rv="back">돌아가서 고치기</button>' +
+        '<button class="btn primary" type="button" data-rv="go">✅ 채점하기</button></div>' +
+      '</div>';
+    var root = modalShell(html, 'review');
+    ui.modal = { type: 'review' };
+    $all('[data-rv-no]', root).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var no = +b.getAttribute('data-rv-no');
+        closeModal();
+        var st2 = S.state, s2 = kidSheet();
+        if (!s2) return;
+        st2.kid.focus = no; st2.kid.field = 'q';
+        S.save(); renderKidOnly();
+      });
+    });
+    $all('[data-rv]', root).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var act = b.getAttribute('data-rv');
+        closeModal();
+        if (act === 'go') { gradeCurrent(); return; }
+        renderKidOnly();
+      });
+    });
+  }
+
   function bindKid(root) {
     $all('[data-action="go-parent"]', root).forEach(function (b) { b.addEventListener('click', function () { setView('parent'); }); });
     $all('[data-action="go-cal"]', root).forEach(function (b) { b.addEventListener('click', function () { openCalendar('kid'); }); });
     $all('[data-action="next-stage"]', root).forEach(function (b) { b.addEventListener('click', function () { startStage(S.state.kid.stage + 1); }); });
-    $all('[data-action="grade"]', root).forEach(function (b) { b.addEventListener('click', gradeCurrent); });
+    $all('[data-action="grade"]', root).forEach(function (b) { b.addEventListener('click', onGradeClick); });
     $all('[data-action="open-code"]', root).forEach(function (b) { b.addEventListener('click', function () { openCodeModal('kid'); }); });
     $all('[data-key]', root).forEach(function (b) {
       b.addEventListener('click', function () { handleKey(b.getAttribute('data-key')); });

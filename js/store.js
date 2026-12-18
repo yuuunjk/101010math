@@ -96,6 +96,7 @@
       settings: { syncUrl: '', syncKey: '1004', lastSyncAt: 0, lastSyncStatus: '' },
       sheets: {},
       deletedSheets: {},
+      calResets: {},
       calendar: {},
       history: []
     };
@@ -143,6 +144,7 @@
           state.settings = Object.assign(base.settings, s.settings || {});
           state.sheets = s.sheets || {};
           state.deletedSheets = s.deletedSheets || {};
+          state.calResets = s.calResets || {};
           state.calendar = s.calendar || {};
           state.history = s.history || [];
         }
@@ -283,6 +285,33 @@
     return !!(state.deletedSheets && state.deletedSheets[String(code || '').trim().toUpperCase()]);
   }
 
+  /**
+   * 오늘의 답안 초기화 — 그 문제지의 답안·단계·채점 결과를 지우고 1단계 1번부터 다시 시작한다.
+   * 오늘 달력 기록이 이 문제지 것이면 같이 지우고, 동기화가 옛 기록을 되살리지 않게 자국을 남긴다.
+   */
+  function resetSheet(code) {
+    code = String(code || '').trim().toUpperCase();
+    var s = state.sheets[code];
+    if (!s) return false;
+    s.progress = { stages: {}, finalStage: 0 };
+    s.updatedAt = Date.now();
+    var dk = dateKey(new Date());
+    var rec = state.calendar[dk];
+    if (rec && String(rec.code || '').toUpperCase() === code) {
+      delete state.calendar[dk];
+      if (!state.calResets) state.calResets = {};
+      state.calResets[dk] = Date.now();
+    }
+    state.kid.code = code;
+    state.kid.stage = 1;
+    state.kid.focus = 1;
+    state.kid.field = 'q';
+    state.parent.code = code;
+    state.parent.draft = null;
+    save();
+    return true;
+  }
+
   function recordCalendar(dk, stage, code) {
     var cur = state.calendar[dk];
     var next = cur ? { stage: Math.max(cur.stage || 0, stage), code: (cur.stage || 0) > stage ? cur.code : code, updatedAt: Date.now() }
@@ -385,6 +414,9 @@
     var rc = remote.calendar || {};
     Object.keys(rc).forEach(function (dk) {
       var r = rc[dk]; if (!r) return;
+      // 이 기기에서 초기화한 날은 그보다 새로운 기록이 아니면 되살리지 않는다
+      var resetAt = (state.calResets && state.calResets[dk]) || 0;
+      if (resetAt && (Number(r.updatedAt) || 0) <= resetAt) return;
       var l = state.calendar[dk];
       if (!l) { state.calendar[dk] = r; changed = true; return; }
       var stage = Math.max(l.stage || 0, r.stage || 0);
@@ -416,7 +448,7 @@
     stageOf: stageOf, unlockedStage: unlockedStage, kidStageFor: kidStageFor,
     touchSheet: touchSheet, recordCalendar: recordCalendar, addHistory: addHistory,
     sheetStatus: sheetStatus, mergeRemote: mergeRemote,
-    deleteSheet: deleteSheet, isDeleted: isDeleted,
+    deleteSheet: deleteSheet, isDeleted: isDeleted, resetSheet: resetSheet,
     stage1PassDays: stage1PassDays, stage1Streak: stage1Streak
   };
 
