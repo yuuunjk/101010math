@@ -385,9 +385,14 @@
     }
     return out;
   }
+  /* 선택 칸 값 — 끝의 괄호 묶음(예: "(일→십)")은 한 덩어리로 둬서 좁은 칸에서 줄바꿈돼도 괄호 안이 갈라지지 않게 */
+  function selValueHTML(value) {
+    return esc(value).replace(/(\s)(\([^()]+\))$/, '$1<span class="nw">$2</span>');
+  }
+
   function selBox(kind, label, value, cls) {
     var open = ui.pop === kind;
-    return '<div class="sel ' + (cls || '') + '"><button class="sel-btn" data-pop="' + kind + '" aria-expanded="' + (open ? 'true' : 'false') + '"><span>' + label + '</span><b>' + esc(value) + '</b><i></i></button>' +
+    return '<div class="sel ' + (cls || '') + '"><button class="sel-btn" data-pop="' + kind + '" aria-expanded="' + (open ? 'true' : 'false') + '"><span>' + label + '</span><b>' + selValueHTML(value) + '</b><i></i></button>' +
       (open ? '<div class="sel-pop">' + popItems(kind) + '</div>' : '') + '</div>';
   }
 

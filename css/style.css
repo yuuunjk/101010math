@@ -1633,3 +1633,115 @@ body.rp-open #kid .pc-foot{visibility:hidden}
   #kid .kpad .k.fn{font-size:clamp(11.5px,1.7vw,15px);white-space:nowrap}
   #kid .kpad .k.fn .ar{font-size:1.13em}
 }
+
+
+/* ============================================================================
+   r11 — 부모 모드 가로 1화면 3열 균형형 (1368×855 · 1280×800 · 약 1100px 이상)
+   · 좌열: 오늘의 연산(아래로 길게 · 누르기 편하게) + 문제번호로 채점(내용만큼 컴팩트)
+   · 중열: 오늘의 문제지 · A4 1장 (세 줄 전체 높이, 미리보기 크게)
+   · 우열: 최근 문제지 + 연산 달력 (기존 균형 유지)
+   · 3행 그리드: 좌열은 1~2행을 이어 쓰고(오늘의 연산) 3행에 채점,
+                우열은 1행에 최근 문제지 · 2~3행을 이어 달력을 쓴다.
+   · 1099px 이하(태블릿 세로 800×1280 · 폰 412×915)와 높이 760px 미만에는
+     기존 r10 반응형 배치가 그대로 쓰인다.
+   ========================================================================== */
+@media (min-width:1100px) and (min-height:760px){
+  /* 화면 틀 — 헤더(56px) 아래를 한 화면에 꽉 채우고 페이지 스크롤 없음 */
+  #parent.view{height:calc(100dvh - 56px);min-height:0;overflow:hidden;flex:1 1 auto}
+  #parent .main{
+    display:grid;
+    grid-template-columns:clamp(320px, 27.27vw + 7px, 380px) clamp(380px, 34vw - 5px, 460px) minmax(0,1fr);
+    grid-template-rows:minmax(0,.755fr) minmax(0,.245fr) clamp(230px, 40vh - 85px, 260px);
+    align-items:stretch;align-content:stretch;
+    gap:14px 16px;padding:14px 20px 16px;
+    height:100%;min-height:0;flex:1 1 auto;
+  }
+  #parent .col-r,#parent .col-rs,#parent .col-b{display:contents}
+  #parent .col-r>*,#parent .col-rs>*{margin-bottom:0}
+  #parent .c-stage{grid-column:1;grid-row:1 / span 2;min-height:0}
+  #parent .c-lookup{grid-column:1;grid-row:3;min-height:0;overflow:hidden}
+  #parent .c-sheet{grid-column:2;grid-row:1 / span 3;min-height:0}
+  #parent .c-recent{grid-column:3;grid-row:1;min-height:0;contain:size;overflow:hidden}
+  #parent .c-cal{grid-column:3;grid-row:2 / span 2;min-height:0;overflow:hidden}
+
+  /* ── 좌열 위: 오늘의 연산 — 길어진 만큼 여백·크기를 넉넉하게 ── */
+  #parent .c-stage{padding:15px 18px 16px;gap:12px;display:flex;flex-direction:column}
+  #parent .c-stage .top .lab{font-size:12px}
+  #parent .c-stage .top .link{font-size:12px}
+  #parent .c-stage .stg-grid{display:flex;flex-direction:column;gap:12px;align-items:stretch;flex:1 1 auto;min-height:0}
+  #parent .c-stage .stg-a{flex:1 1 auto;justify-content:space-between;gap:10px;min-width:0}
+  #parent .c-stage .stg-b{flex:0 0 auto;justify-content:flex-start;gap:10px;min-width:0}
+  #parent .c-stage .ctabs{margin-top:0;padding:3px}
+  #parent .c-stage .ctabs .ct{height:clamp(38px, 4.8vh, 44px);font-size:13.5px}
+  #parent .c-stage .ti{font-size:clamp(22px, 3vh, 26px);line-height:1.25}
+  #parent .c-stage .tags{gap:6px}
+  #parent .c-stage .tag{height:26px;padding:0 11px;border-radius:8px;font-size:12.5px}
+  #parent .c-stage .sels2{margin-top:0;gap:8px}
+  #parent .c-stage .sels2.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #parent .c-stage .sel-btn{height:clamp(54px, 6.9vh, 60px);padding:0 9px 0 10px;gap:2px;border-radius:12px}
+  #parent .c-stage .sel-btn span{font-size:10.5px}
+  #parent .c-stage .sel-btn b{font-size:13.5px;padding-right:10px;white-space:normal;line-height:1.2;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-overflow:clip}
+  #parent .c-stage .sel-btn b .nw{white-space:nowrap}
+  #parent .c-stage .sel-btn i{right:10px}
+  #parent .c-stage .stepnav{gap:10px;margin-top:0}
+  #parent .c-stage .sn-b{width:clamp(38px, 4.8vh, 42px);height:clamp(38px, 4.8vh, 42px);flex:0 0 clamp(38px, 4.8vh, 42px);
+    border-radius:12px;font-size:17px}
+  #parent .c-stage .sn-t{font-size:12px;gap:7px}
+  #parent .c-stage .sn-bar{height:5px}
+  #parent .c-stage .pick-blk{gap:8px}
+  #parent .c-stage .pick-h{font-size:11.5px}
+  #parent .c-stage .chips6{gap:7px}
+  #parent .c-stage .ch{height:38px;font-size:13px;border-radius:10px}
+  #parent .c-stage .sw-row{height:auto;min-height:clamp(42px, 5.1vh, 46px)}
+  #parent .c-stage .sw-lb{font-size:12px}
+  #parent .c-stage .opts3{padding:3px;border-radius:10px}
+  #parent .c-stage .opts3 button{height:clamp(34px, 4.2vh, 38px);padding:0 15px;font-size:12.5px;border-radius:8px}
+  #parent .c-stage .rec,#parent .c-stage .rec-lite{margin-top:0}
+  /* 1단계 3일 연속 통과 안내(.rec)가 뜨면 그만큼 카드 안을 한 단 컴팩트하게 — 한 화면 유지 */
+  #parent .c-stage:has(.rec){padding-bottom:13px;gap:9px}
+  #parent .c-stage:has(.rec) .stg-grid{gap:9px}
+  #parent .c-stage:has(.rec) .stg-a{gap:6px}
+  #parent .c-stage:has(.rec) .ctabs .ct{height:34px}
+  #parent .c-stage:has(.rec) .tag{height:22px}
+  #parent .c-stage:has(.rec) .sel-btn{height:50px}
+  #parent .c-stage:has(.rec) .sel-btn b{font-size:13px}
+  #parent .c-stage:has(.rec) .rec{padding:7px 9px}
+  #parent .c-stage:has(.rec) .rec .rec-b{height:28px;padding:0 9px;font-size:11px}
+  #parent .c-stage:has(.rec) .rec .tx b{font-size:11.5px}
+  #parent .c-stage:has(.rec) .rec .tx span{font-size:10.5px}
+  #parent .c-stage:has(.rec):has(.pick-blk) .ch{height:33px}
+  #parent .c-stage:has(.rec):has(.pick-blk) .pick-blk{gap:5px}
+
+  /* ── 좌열 아래: 문제번호로 채점 — 내용만큼 컴팩트, 안은 세로 가운데 ── */
+  #parent .c-lookup{padding:14px 16px 14px;gap:8px;display:flex;flex-direction:column}
+  #parent .c-lookup .lk{flex:1 1 auto;min-height:0;justify-content:center;gap:10px;padding-top:0}
+  #parent .c-lookup .lk-f{height:54px}
+  #parent .c-lookup .lk-in{font-size:17px}
+  #parent .c-lookup .lk-b{height:38px;padding:0 15px;font-size:12.5px}
+  #parent .c-lookup .lk-t{font-size:11px}
+  #parent .c-lookup .lk-msg{min-height:14px}
+  #parent .c-lookup .lk-rst{margin-top:4px;padding-top:10px}
+  #parent .c-lookup .lk-rst .rst-b{height:40px;font-size:12.5px}
+
+  /* ── 중열: 오늘의 문제지 · A4 1장 — 두 줄 전체 높이, 미리보기 크게 ── */
+  #parent .c-sheet{gap:10px;padding:15px 16px 12px}
+  #parent .c-sheet .mat{flex:1 1 auto;height:auto;min-height:0;padding:10px}
+  #parent .c-sheet .sh-footbar{font-size:9.5px;gap:8px;letter-spacing:-.01em;flex-wrap:wrap;row-gap:2px}
+  #parent .c-sheet .sh-footbar span{white-space:nowrap}
+  #parent .c-sheet .sh-footbar span:last-child{text-align:right;margin-left:auto}
+
+  /* ── 우열 위: 최근 문제지 ── */
+  #parent .c-recent{display:flex;flex-direction:column;padding:15px 16px 12px;gap:9px}
+  #parent .recent{justify-content:space-evenly;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding-right:2px}
+  #parent .recent::-webkit-scrollbar{display:none}
+  #parent .recent li{padding:6px 4px}
+  #parent .recent b{white-space:nowrap}
+
+  /* ── 우열 아래: 연산 달력 ── */
+  #parent .c-cal{display:flex;flex-direction:column;padding:15px 15px 14px;gap:9px}
+  #parent .c-cal .mini-wrap{width:100%;max-width:420px;margin:0 auto;align-self:center;justify-content:center;gap:8px}
+  #parent .c-cal .mini{gap:4px}
+  #parent .c-cal .mc{height:40px;font-size:11px;border-radius:8px}
+  #parent .c-cal .mini-sum{justify-content:center}
+}
