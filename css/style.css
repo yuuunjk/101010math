@@ -1407,6 +1407,18 @@ button.link:hover{color:var(--clay)}
   #parent .lk-rst .rst-b{min-height:32px;padding:5px 7px;font-size:10.5px;border-width:1.5px;line-height:1.25}
 }
 
+/* =====================================================================
+   r9 — 상단 우측 `A4 1장 = 30문제` 카드(`새 30문제 만들기` 버튼 제거)
+   · 왼쪽 `오늘의 연산` 카드와 같은 높이를 지키며, 단계 목록은 남은 높이 가운데,
+     안내 문구는 아래에 붙여 좌·우 카드 균형을 맞춘다
+   ===================================================================== */
+#parent .c-plan .stages{flex:1 1 auto;min-height:0;justify-content:center}
+#parent .c-plan .note{flex:0 0 auto}
+@media (max-width:1239px){
+  /* 2열 그리드의 위 두 카드가 세로 흐름 시절 margin-bottom 때문에 12px 어긋나지 않게 맞춘다 */
+  #parent .col-l>*{margin-bottom:0}
+}
+
 /* 어린이 모드 — 화면 높이(dvh)에 맞춰 비율을 줄여 S9 가로(800px 높이)에서도 스크롤·잘림 0 */
 @media (min-width:1240px){
   #kid.view{height:calc(100dvh - 56px);max-height:calc(100dvh - 56px);min-height:0;overflow:hidden}

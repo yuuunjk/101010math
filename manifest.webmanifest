@@ -9,7 +9,6 @@
   "scope": "./",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
-  "orientation": "any",
   "background_color": "#FAF7F2",
   "theme_color": "#FAF7F2",
   "categories": ["education", "productivity"],

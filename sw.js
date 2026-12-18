@@ -3,17 +3,17 @@
    네트워크가 안 되면 마지막으로 받아 둔 캐시로 연다(오프라인).
    글꼴·아이콘은 바뀌지 않으니 캐시 먼저(없으면 네트워크).
    구글 시트 동기화(script.google.com 등 외부 POST)는 서비스 워커를 거치지 않는다. */
-const CACHE = '101010math-v1.1.0-r8';
+const CACHE = '101010math-v1.1.0-r9';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './css/style.css?v=r8',
-  './js/curriculum.js?v=r8',
-  './js/generator.js?v=r8',
-  './js/store.js?v=r8',
-  './js/sync.js?v=r8',
-  './js/app.js?v=r8',
+  './css/style.css?v=r9',
+  './js/curriculum.js?v=r9',
+  './js/generator.js?v=r9',
+  './js/store.js?v=r9',
+  './js/sync.js?v=r9',
+  './js/app.js?v=r9',
   './fonts/busanM.woff2',
   './fonts/busanB.woff2',
   './icons/icon-192.png?v=3',
