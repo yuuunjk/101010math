@@ -41,6 +41,7 @@
       device: S.state.deviceId,
       sheets: Object.keys(S.state.sheets).map(function (k) { return S.state.sheets[k]; }),
       deleted: S.state.deletedSheets || {},
+      calResets: S.state.calResets || {},
       calendar: S.state.calendar,
       history: (S.state.history || []).slice(-200)
     }, extra || {});

@@ -1378,3 +1378,67 @@ button.link:hover{color:var(--clay)}
   #parent .mini{gap:3px}
   #parent .mini-sum{font-size:8.5px;gap:4px 8px}
 }
+
+/* =====================================================================
+   r4 — 부모 모드 오른쪽 2열(채점은 내용만큼 · 최근 문제지는 길게)
+   · 초기화 버튼 또렷하게 · 기기 비율 최적화(S9 가로 1280×800 · S10+ 1368×855 · S25U 412×915)
+   ===================================================================== */
+#parent .col-rs{gap:16px;height:0;min-height:100%}
+#parent .c-lookup{flex:0 0 auto;min-height:0}
+#parent .c-lookup .lk{flex:0 0 auto;justify-content:flex-start}
+#parent .c-recent{flex:1 1 auto;min-height:0}
+#parent .recent{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;
+  justify-content:flex-start;padding-right:2px}
+#parent .recent li{flex:0 0 auto}
+@media (max-width:1239px){
+  #parent .col-r>.c-sheet{margin-bottom:0}
+}
+#parent .lk-rst{border-top-color:#E3D6C6}
+#parent .lk-rst .rst-b{height:34px;padding:0 13px;border-radius:10px;
+  border:1.5px solid #B96A46;background:#FDF1EA;color:#8E4A32;
+  font-size:12px;font-weight:700;gap:6px;box-shadow:0 1px 0 rgba(140,80,50,.06)}
+#parent .lk-rst .rst-b:hover{color:#7A3B26;border-color:#A85C3B;background:#F9E3D8}
+@media (max-width:719px){
+  #parent .col-rs{gap:10px}
+  #parent .lk-rst{padding-top:7px}
+  #parent .lk-rst .rst-b{min-height:32px;padding:5px 7px;font-size:10.5px;border-width:1.5px;line-height:1.25}
+}
+
+/* 어린이 모드 — 화면 높이(dvh)에 맞춰 비율을 줄여 S9 가로(800px 높이)에서도 스크롤·잘림 0 */
+@media (min-width:1240px){
+  #kid.view{height:calc(100dvh - 56px);max-height:calc(100dvh - 56px);min-height:0;overflow:hidden}
+  #kid .fmain{padding:clamp(8px,1.5dvh,12px) clamp(16px,1.8vw,22px) clamp(10px,1.9dvh,18px);
+    gap:clamp(8px,1.6dvh,14px)}
+  #kid .nbar{flex:0 0 clamp(50px,8dvh,66px);gap:clamp(6px,.8vw,9px)}
+  #kid .nb{font-size:clamp(22px,3.6dvh,30px);border-radius:clamp(11px,1.8dvh,15px)}
+  #kid .stage{gap:clamp(10px,1.4vw,16px);grid-template-columns:minmax(0,1fr) clamp(360px,31vw,424px)}
+  #kid .pcard{padding:clamp(12px,2.1dvh,20px) clamp(18px,2vw,28px) clamp(10px,1.9dvh,18px);
+    border-radius:clamp(14px,2.2dvh,20px)}
+  #kid .pc-top{gap:clamp(6px,.9vw,10px)}
+  #kid .pc-top .tag{height:clamp(20px,2.8dvh,24px);font-size:clamp(10.5px,1.4dvh,12px)}
+  #kid .bigno{height:clamp(20px,2.8dvh,24px)}
+  #kid .code-chip{height:clamp(20px,2.8dvh,24px)}
+  #kid .pc-body{gap:clamp(8px,1.7dvh,14px)}
+  #kid .pc-foot{font-size:clamp(10.5px,1.45dvh,12.5px);min-height:clamp(15px,2.3dvh,20px)}
+  #kid .sum{--fs:clamp(74px,13.2dvh,112px)}
+  #kid .hexpr.big{font-size:clamp(44px,8.2dvh,76px)}
+  #kid .eqbig{font-size:clamp(34px,6.5dvh,60px)}
+  #kid .abox{font-size:clamp(46px,8.2dvh,76px);height:calc(clamp(46px,8.2dvh,76px)*1.2);
+    border-radius:clamp(11px,1.8dvh,16px)}
+  #kid .abox.sm{font-size:clamp(32px,5.2dvh,48px)}
+  #kid .fdv{gap:clamp(12px,2vw,26px)}
+  #kid .fdv .dv{--fs:clamp(44px,8.3dvh,72px);--dw:clamp(34px,6.4dvh,56px)}
+  #kid .frem{margin-top:calc(clamp(44px,8.3dvh,72px)*1.35)}
+  #kid .kcard{gap:clamp(7px,1.25dvh,11px);padding:clamp(10px,1.7dvh,15px) clamp(12px,1.4vw,16px) clamp(10px,1.8dvh,16px);
+    border-radius:clamp(14px,2.2dvh,20px)}
+  #kid .kpad{gap:clamp(6px,1.1dvh,10px)}
+  #kid .kpad .k{font-size:clamp(24px,4.2dvh,36px);border-radius:clamp(11px,1.7dvh,15px)}
+  #kid .kpad .k.fn{font-size:clamp(11.5px,1.75dvh,15px)}
+  #kid .kaux{gap:clamp(6px,1.1dvh,10px)}
+  #kid .kaux .k{height:clamp(36px,5.4dvh,46px);font-size:clamp(11.5px,1.6dvh,14px)}
+  #kid .kdel{flex:0 0 clamp(44px,6.8dvh,58px);border-radius:clamp(11px,1.7dvh,15px);
+    font-size:clamp(12.5px,1.85dvh,16px)}
+  #kid .kcard .grade{flex:0 0 clamp(50px,7.8dvh,66px);border-radius:clamp(12px,1.8dvh,16px);
+    font-size:clamp(15px,2.3dvh,20px)}
+  #kid .knote{font-size:clamp(9.5px,1.25dvh,11px);line-height:1.4}
+}

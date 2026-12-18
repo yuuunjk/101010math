@@ -610,7 +610,7 @@
             '</div>' +
             '<div class="card c-side c-recent">' +
               '<div class="side-h"><span class="lab">최근 문제지</span><button class="link" data-action="open-list">전체 보기</button></div>' +
-              '<ul class="recent">' + recentItems(5) + '</ul>' +
+              '<ul class="recent">' + recentItems(12) + '</ul>' +
             '</div>' +
           '</div>' +
         '</div>' +

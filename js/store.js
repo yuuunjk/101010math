@@ -411,6 +411,24 @@
         changed = true;
       }
     });
+    /* 달력 초기화 자국 — 다른 기기에서 초기화한 날은 이 기기 달력에서도 지운다 */
+    if (remote.calResets && typeof remote.calResets === 'object') {
+      if (!state.calResets) state.calResets = {};
+      Object.keys(remote.calResets).forEach(function (dk) {
+        var ts = Number(remote.calResets[dk]) || 0;
+        if (ts <= 0) return;
+        var prev = Number(state.calResets[dk]) || 0;
+        if (ts > prev) { state.calResets[dk] = ts; changed = true; }
+      });
+    }
+    Object.keys(state.calendar || {}).forEach(function (dk) {
+      var lr = state.calendar[dk]; if (!lr) return;
+      var resetAt = Number(state.calResets && state.calResets[dk]) || 0;
+      if (resetAt && (Number(lr.updatedAt) || 0) <= resetAt) {
+        delete state.calendar[dk];
+        changed = true;
+      }
+    });
     var rc = remote.calendar || {};
     Object.keys(rc).forEach(function (dk) {
       var r = rc[dk]; if (!r) return;
