@@ -210,7 +210,6 @@ button.link:hover{color:var(--clay)}
 @media (max-width:1239px){
   #parent .mat{flex:0 0 auto;height:min(72vh,680px)}
   #parent .paper-wrap{max-width:460px;margin:0 auto}
-  .col-l{overflow:visible}
 }
 
 /* ================================ views ================================ */
@@ -223,8 +222,7 @@ button.link:hover{color:var(--clay)}
 #parent{background:radial-gradient(920px 520px at 56% -10%, #FFFDF9 0%, #FAF7F2 62%)}
 #parent .main{flex:1;min-height:0;display:grid;grid-template-columns:372px minmax(0,1fr);
   gap:18px;padding:16px 26px 20px}
-.col-l{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:hidden}
-.col-l .top{display:flex;align-items:center;justify-content:space-between}
+.c-stage .top{display:flex;align-items:center;justify-content:space-between}
 
 .c-stage{padding:13px 16px 13px;display:flex;flex-direction:column;gap:7px;flex:0 0 auto}
 .c-stage .lb{font-size:11.5px;color:var(--ink2)}
@@ -269,25 +267,9 @@ button.link:hover{color:var(--clay)}
 .opts3 button{height:26px;padding:0 10px;border-radius:7px;font-size:11.5px;font-weight:700;color:var(--ink3);white-space:nowrap}
 .opts3 button.on{background:#fff;border:1px solid var(--line);color:var(--clay-2);box-shadow:0 1px 2px rgba(120,100,70,.10)}
 
-.c-plan{padding:12px 16px 13px;display:flex;flex-direction:column;gap:9px;flex:1;min-height:0;overflow:auto}
-.stages{list-style:none;display:flex;flex-direction:column;gap:7px;flex:1;justify-content:center}
-.stages li{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:11px;
-  border:1px dashed var(--line);background:var(--sand-2)}
-.stages .sn{font-size:11.5px;font-weight:700;color:var(--ink3);width:34px;flex:0 0 34px}
-.stages b{font-size:12.5px;font-weight:700;color:var(--ink2);display:block}
-.stages em{font-style:normal;font-size:10px;color:#B3A996;display:block;margin-top:1px}
-.stages .ss{margin-left:auto;font-size:10.5px;font-weight:700;color:#B4A797;white-space:nowrap}
-.stages li.on{background:#FFF9F5;border:1px solid var(--clay-line)}
-.stages li.on .sn{color:var(--clay-2)}
-.stages li.on b{color:var(--ink)}
-.stages li.on .ss{color:var(--clay)}
-.stages li.done{background:#F5F9F3;border:1px solid var(--sage-line)}
-.stages li.done .sn,.stages li.done .ss{color:var(--sage)}
-.stages li.done b{color:var(--ink)}
 .note{font-size:11.5px;color:var(--ink2);line-height:1.5;background:var(--sand-2);
   border:1px solid var(--line-soft);border-radius:10px;padding:8px 10px}
 .note b{color:var(--clay-2);font-weight:700}
-.c-plan .btn{height:42px;font-size:13px;flex:0 0 auto}
 
 .lk{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:9px}
 .lk-f{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:11px;
@@ -707,7 +689,6 @@ button.link:hover{color:var(--clay)}
 @media (max-width:1239px){
   .view{min-height:100dvh;height:auto}
   #parent .main{display:flex;flex-direction:column;gap:14px;padding:14px 18px 26px}
-  .col-l{gap:14px}
   .col-r{display:flex;flex-direction:column;gap:14px}
   .mat{padding:14px}
   .col-rs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -746,7 +727,7 @@ button.link:hover{color:var(--clay)}
   .mode-lb{font-size:11.5px}
   .mode-lb span{display:none}
   #parent .main{padding:10px 12px 24px;gap:12px}
-  .c-stage,.c-type,.c-plan,.c-sheet,.c-side,.cal-card,.cal-sum,.cal-note{padding:12px 13px 13px}
+  .c-stage,.c-type,.c-sheet,.c-side,.cal-card,.cal-sum,.cal-note{padding:12px 13px 13px}
   .rec{flex-wrap:wrap;gap:8px}
   .rec .rec-b{width:100%}
   .c-stage .ti{font-size:17px}
@@ -759,7 +740,6 @@ button.link:hover{color:var(--clay)}
   .sh-footbar span:last-child{text-align:left}
   #parent .mat{flex:0 0 auto;padding:10px;height:min(60vh,560px)}
   .sel-pop{min-width:140px}
-  .c-plan .btn{height:44px}
   /* kid phone */
   .main-k{padding:8px 10px 20px;gap:10px}
   #kid .hdr{gap:8px}
@@ -1174,13 +1154,13 @@ button.link:hover{color:var(--clay)}
 @media (max-width:1239px){
   #parent.view{overflow-y:auto;height:auto;min-height:0}
   #parent .main{display:block;padding:12px 14px 26px}
-  #parent .col-l,#parent .col-r{display:block;overflow:visible;min-height:0}
-  #parent .col-l>*,#parent .col-r>*{margin-bottom:12px}
-  #parent .col-l>*:last-child,#parent .col-r>*:last-child{margin-bottom:0}
+  #parent .col-r{display:block;overflow:visible;min-height:0}
+  #parent .col-r>*{margin-bottom:12px}
+  #parent .col-r>*:last-child{margin-bottom:0}
   #parent .col-rs{display:block}
   #parent .col-rs>*{margin-bottom:12px}
   #parent .col-rs>*:last-child{margin-bottom:0}
-  #parent .c-sheet,#parent .c-side,#parent .c-plan,#parent .c-stage{height:auto;overflow:visible;flex:none}
+  #parent .c-sheet,#parent .c-side,#parent .c-stage{height:auto;overflow:visible;flex:none}
   #parent .mat{display:flex;flex:none;height:min(70vh,640px);padding:10px}
   #parent .paper-wrap{max-width:100%}
 }
@@ -1268,7 +1248,7 @@ button.link:hover{color:var(--clay)}
 }
 
 /* =====================================================================
-   부모 모드 — 상단 2열(오늘의 연산 | 새 30문제) · 중단 2열(문제지 | 채점·최근)
+   부모 모드 — 상단 전체 폭(오늘의 연산) · 중단 2열(문제지 | 채점·최근)
    · 하단 전체 폭(연산 달력)
    ===================================================================== */
 @media (min-width:1240px){
@@ -1284,8 +1264,19 @@ button.link:hover{color:var(--clay)}
 }
 #parent .main>*{min-width:0}
 @media (max-width:1239px){#parent .c-sheet .mat{min-height:0;height:clamp(260px,46vh,560px)}}
-#parent .col-l{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:16px;min-height:0;overflow:visible;align-items:stretch}
+/* 오늘의 연산 — 카드 하나가 폭 전체. 안쪽은 두 단(왼: 코스·제목·선택 | 오른: 스텝 이동·연산 유형·문제 형태) */
+#parent .stg-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+#parent .stg-a,#parent .stg-b{display:flex;flex-direction:column;gap:7px;min-width:0}
+#parent .pick-blk{display:flex;flex-direction:column;gap:7px}
+#parent .sels2.two{grid-template-columns:minmax(0,1fr)}
+@media (min-width:720px){
+  #parent .stg-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 28px;align-items:stretch}
+  #parent .stg-b{justify-content:space-between}
+  #parent .stg-b>.stepnav{margin-top:0}
+}
+@media (min-width:1240px){
+  #parent .sels2.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 #parent .col-r{display:grid;grid-template-columns:minmax(0,1.28fr) minmax(0,1fr);
   gap:16px;min-height:0;align-items:stretch}
 @media (min-width:1240px){
@@ -1293,8 +1284,7 @@ button.link:hover{color:var(--clay)}
 }
 #parent .col-rs{display:flex;flex-direction:column;gap:16px;min-height:0}
 #parent .col-b{display:block;min-width:0}
-#parent .c-stage,#parent .c-plan{height:auto;min-height:0;overflow:visible;flex:none}
-#parent .c-plan .stages{flex:0 0 auto;justify-content:flex-start}
+#parent .c-stage{height:auto;min-height:0;overflow:visible;flex:none}
 #parent .c-sheet{height:auto;min-height:0}
 #parent .c-sheet .mat{flex:1 1 auto;height:auto;min-height:clamp(300px,46vh,640px)}
 #parent .c-lookup .lk{justify-content:flex-start;padding-top:2px}
@@ -1306,43 +1296,31 @@ button.link:hover{color:var(--clay)}
 }
 @media (max-width:719px){
   #parent .main{gap:12px;padding:10px 12px 24px}
-  #parent .col-l{gap:10px}
   #parent .col-r{grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:10px}
   #parent .col-rs{gap:10px}
-  #parent .c-stage{padding:10px 11px 11px}
-  #parent .c-plan{padding:10px 11px 11px}
-  #parent .c-stage .ti{font-size:15px}
-  #parent .c-stage .lab,#parent .c-plan .lab{font-size:10px}
-  #parent .c-stage .link,#parent .c-plan .link{font-size:10px}
-  #parent .ctabs .ct{font-size:10.5px;height:26px}
+  #parent .c-stage{padding:12px 13px 12px}
+  #parent .c-stage .ti{font-size:17px}
+  #parent .c-stage .lab{font-size:10.5px}
+  #parent .c-stage .link{font-size:10.5px}
+  #parent .ctabs .ct{font-size:11.5px;height:28px}
   #parent .tag{height:19px;font-size:10px;padding:0 6px;border-radius:6px}
   #parent .sels2{gap:5px}
-  #parent .sel-btn{height:36px;padding:0 6px}
-  #parent .sel-btn span{font-size:8.5px}
-  #parent .sel-btn b{font-size:10.5px;padding-right:8px}
-  #parent .sel-btn i{right:8px}
-  #parent .stepnav{gap:4px}
-  #parent .sn-b{width:24px;height:26px;flex:0 0 24px;border-radius:7px;font-size:12px}
-  #parent .sn-t{font-size:8.5px;gap:4px}
-  #parent .pick-h{font-size:9.5px}
+  #parent .sel-btn{height:38px;padding:0 8px}
+  #parent .sel-btn span{font-size:9px}
+  #parent .sel-btn b{font-size:11.5px;padding-right:10px}
+  #parent .sel-btn i{right:10px}
+  #parent .stepnav{gap:6px}
+  #parent .sn-b{width:28px;height:28px;flex:0 0 28px;border-radius:8px;font-size:13px}
+  #parent .sn-t{font-size:10px;gap:5px}
+  #parent .pick-h{font-size:10.5px}
   #parent .pick-h em{display:none}
   #parent .chips6{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
-  #parent .ch{height:30px;font-size:10.5px;border-radius:8px}
+  #parent .ch{height:32px;font-size:11.5px;border-radius:9px}
   #parent .sw-row{height:auto;flex-wrap:wrap;gap:5px}
-  #parent .sw-lb{font-size:9.5px}
-  #parent .opts3 button{height:24px;padding:0 7px;font-size:10px}
-  #parent .rec .tx b{font-size:11px}
-  #parent .rec .tx span{font-size:10px}
-  #parent .c-plan .top{flex-wrap:wrap;gap:2px}
-  #parent .c-plan .top .link{display:none}
-  #parent .stages{gap:6px}
-  #parent .stages li{gap:6px;padding:6px 7px}
-  #parent .stages .sn{width:26px;flex:0 0 26px;font-size:9.5px}
-  #parent .stages b{font-size:10.5px}
-  #parent .stages em{font-size:8.5px}
-  #parent .stages .ss{font-size:8.5px;white-space:normal;text-align:right;line-height:1.2}
-  #parent .note{font-size:10px;padding:7px 8px;line-height:1.45}
-  #parent .c-plan .btn{height:38px;font-size:11.5px}
+  #parent .sw-lb{font-size:10.5px}
+  #parent .opts3 button{height:26px;padding:0 9px;font-size:11px}
+  #parent .rec .tx b{font-size:11.5px}
+  #parent .rec .tx span{font-size:10.5px}
   /* 문제지 카드 — 좁은 2열에서 겹치지 않게 */
   #parent .c-sheet{padding:10px 10px 9px;gap:8px}
   #parent .sh-head{gap:6px}
@@ -1408,16 +1386,9 @@ button.link:hover{color:var(--clay)}
 }
 
 /* =====================================================================
-   r9 — 상단 우측 `A4 1장 = 30문제` 카드(`새 30문제 만들기` 버튼 제거)
-   · 왼쪽 `오늘의 연산` 카드와 같은 높이를 지키며, 단계 목록은 남은 높이 가운데,
-     안내 문구는 아래에 붙여 좌·우 카드 균형을 맞춘다
+   r10 — 부모 모드 상단 `A4 1장 = 30문제` 단계 카드(`.c-plan`) 제거
+   · `오늘의 연산` 카드가 윗줄 전체를 쓰고, 안쪽은 두 단으로 나눠 폭이 길게 늘지 않게 한다
    ===================================================================== */
-#parent .c-plan .stages{flex:1 1 auto;min-height:0;justify-content:center}
-#parent .c-plan .note{flex:0 0 auto}
-@media (max-width:1239px){
-  /* 2열 그리드의 위 두 카드가 세로 흐름 시절 margin-bottom 때문에 12px 어긋나지 않게 맞춘다 */
-  #parent .col-l>*{margin-bottom:0}
-}
 
 /* 어린이 모드 — 화면 높이(dvh)에 맞춰 비율을 줄여 S9 가로(800px 높이)에서도 스크롤·잘림 0 */
 @media (min-width:1240px){

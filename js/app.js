@@ -391,33 +391,6 @@
       (open ? '<div class="sel-pop">' + popItems(kind) + '</div>' : '') + '</div>';
   }
 
-  function planStages(sheet) {
-    var rows = [
-      { n: 1, no: '1~10번', status: '진행 중', cls: 'on' },
-      { n: 2, no: '11~20번', status: '틀리면 열림', cls: '' },
-      { n: 3, no: '21~30번', status: '또 틀리면', cls: '' }
-    ];
-    if (!sheet) return rows;
-    var p = sheet.progress || {}, st = p.stages || {};
-    var open = S.unlockedStage(sheet), fin = p.finalStage || 0;
-    return rows.map(function (r) {
-      var x = st[r.n], status = r.status, cls = '';
-      if (x && x.graded) {
-        if (x.correct === 10) { status = '10/10'; cls = (fin && r.n < fin) ? '' : 'done'; }
-        else { status = x.correct + '/10'; cls = ''; }
-        if (fin && r.n === fin) cls = (x.correct === 10) ? 'done' : '';
-      } else if (fin) {
-        status = '안 풀어도 돼요';
-      } else if (r.n === open && open > 1) {
-        status = '진행 중'; cls = 'on';
-      } else if (r.n === 1 && open === 1) {
-        status = '진행 중'; cls = 'on';
-      }
-      if (fin && r.n === fin) cls = cls || 'done';
-      return { n: r.n, no: r.no, status: status, cls: cls };
-    });
-  }
-
   var TRASH_SVG = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" focusable="false">' +
     '<path d="M4.5 7h15M9.5 7V5.2h5V7M7.2 7l.9 11.3h7.8L16.8 7" fill="none" stroke="currentColor" ' +
     'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.4 10.4v5M13.6 10.4v5" ' +
@@ -514,28 +487,22 @@
 
     var selRows;
     if (isB) {
-      selRows = '<div class="sels2 one">' +
+      selRows = '<div class="sels2 two">' +
         selBox('area', '영역', sel.area || '', 'full') +
-        '</div><div class="sels2 one">' +
         selBox('stepB', '스텝', (u && u.seq ? u.seq + '. ' : '') + C.typeShort(sel), 'full') +
         '</div>';
     } else {
       selRows = '<div class="sels2">' +
         selBox('grade', '학년', sel.grade + '학년') +
         selBox('semester', '학기', sel.semester) +
-        '</div><div class="sels2 one">' +
+        '</div><div class="sels2 two">' +
         selBox('unit', '단원', unitName(sel.unitKey), 'full') +
-        '</div><div class="sels2 one">' +
         selBox('step', '스텝', (u && u.seq ? u.seq + '. ' : '') + C.typeShort(sel), 'full') +
         '</div>';
     }
     var courseTabs = '<div class="ctabs">' + C.COURSES.map(function (c) {
       return '<button class="ct ' + (sel.course === c.key ? 'on' : '') + '" data-course="' + c.key + '">' + c.label + '</button>';
     }).join('') + '</div>';
-
-    var stages = planStages(info.sheet).map(function (s) {
-      return '<li class="' + s.cls + '"><span class="sn">' + s.n + '단계</span><div><b>' + s.no + '</b><em>10문제</em></div><span class="ss">' + s.status + '</span></li>';
-    }).join('');
 
     var pm = printMode();
     var pmSheet = pm;
@@ -560,22 +527,21 @@
 
     return '<div id="parent" class="view">' +
       '<div class="main">' +
-        '<div class="col-l">' +
-          '<div class="card c-stage">' +
-            '<div class="top"><span class="lab">오늘의 연산</span><button class="link" data-action="open-list">단계 바꾸기 ›</button></div>' +
-            courseTabs +
-            '<div class="ti">' + esc(C.typeFull(sel)) + '</div>' +
-            '<div class="tags">' + tags.join('') + '</div>' +
-            selRows +
-            stepNavHTML() +
-            (chips ? '<div class="pick-h"><span>연산 유형</span><em>고른 스텝 안에서</em></div><div class="chips6">' + chips + '</div>' : '') +
-            formRow +
-            '<div data-streak-slot>' + streakHTML('parent') + '</div>' +
-          '</div>' +
-          '<div class="card c-plan">' +
-            '<div class="top"><span class="lab">' + (pmSheet === '3' ? 'A4 3장 = 30문제' : 'A4 1장 = 30문제') + '</span><span class="link">하루 최대 3단계</span></div>' +
-            '<ul class="stages">' + stages + '</ul>' +
-            '<div class="note"><b>1단계를 다 맞히면 오늘 연산 끝!</b> 2·3단계 20문제는 안 풀어도 돼요</div>' +
+        '<div class="card c-stage">' +
+          '<div class="top"><span class="lab">오늘의 연산</span><button class="link" data-action="open-list">단계 바꾸기 ›</button></div>' +
+          '<div class="stg-grid">' +
+            '<div class="stg-a">' +
+              courseTabs +
+              '<div class="ti">' + esc(C.typeFull(sel)) + '</div>' +
+              '<div class="tags">' + tags.join('') + '</div>' +
+              selRows +
+            '</div>' +
+            '<div class="stg-b">' +
+              stepNavHTML() +
+              (chips ? '<div class="pick-blk"><div class="pick-h"><span>연산 유형</span><em>고른 스텝 안에서</em></div><div class="chips6">' + chips + '</div></div>' : '') +
+              formRow +
+              '<div data-streak-slot>' + streakHTML('parent') + '</div>' +
+            '</div>' +
           '</div>' +
         '</div>' +
         '<div class="col-r">' +
