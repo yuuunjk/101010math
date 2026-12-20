@@ -318,28 +318,30 @@
   }
 
   /** 지금 선택(학년·학기·단원·스텝·연산 유형·문제 형태)의 오늘의 문제지.
-      아직 없으면 임시 '?' 대신 곧바로 오늘의 문제지로 만들어 확정한다.
-      오늘 같은 선택으로 이미 만든 문제지(진행 포함)가 있으면 새 번호를 만들지 않고 그대로 쓴다. */
+      오늘 같은 선택으로 이미 발행한 문제지(진행 포함)가 있으면 새 번호를 만들지 않고 그대로 쓴다.
+      아직 발행한 문제지가 없으면 미리보기(draft)만 만들고 sheets·최근 문제지·동기화에는 등록하지 않는다.
+      정식 발행은 `문제지 발행`(issueSheet)을 눌렀을 때만 한다. */
   function resolveParent() {
     var st = S.state, sel = S.normalizeSel(st.parent.sel);
     st.parent.sel = sel;
     var sheet = null, switched = false;
     if (st.parent.code && st.sheets[st.parent.code] && S.selKey(st.sheets[st.parent.code].sel) === S.selKey(sel)) sheet = st.sheets[st.parent.code];
     if (!sheet) { sheet = S.findTodaySheet(sel); switched = true; }
-    if (!sheet) {
-      sheet = S.createSheet(sel, null, printMode());
-      st.parent.code = sheet.code;
-      st.parent.draft = null;
-      followKid(sheet);
-      S.save();
-      SY.schedule();
-      if (st.view === 'parent' && !ui.modal) toast('오늘의 문제지 ' + sheet.code + ' 를 만들었어요.');
+    if (sheet) {
+      if (st.parent.code !== sheet.code) { st.parent.code = sheet.code; S.save(); }
+      // 선택을 바꿔 오늘 이미 발행한 문제지로 돌아온 경우 — 어린이 모드도 그 문제지를 본다
+      if (switched && st.kid.code !== sheet.code) followKid(sheet);
       return { sheet: sheet, draft: false, problems: sheet.problems, code: sheet.code, seed: sheet.seed, sel: sel };
     }
-    if (st.parent.code !== sheet.code) { st.parent.code = sheet.code; S.save(); }
-    // 선택을 바꿔 오늘 이미 있는 문제지로 돌아온 경우 — 어린이 모드도 그 문제지를 본다
-    if (switched && st.kid.code !== sheet.code) followKid(sheet);
-    return { sheet: sheet, draft: false, problems: sheet.problems, code: sheet.code, seed: sheet.seed, sel: sel };
+    var k = S.selKey(sel);
+    if (!st.parent.draft || st.parent.draft.selKey !== k) {
+      st.parent.draft = { selKey: k, seed: S.randomSeed() };
+      S.save();
+    }
+    var seed = st.parent.draft.seed;
+    var probs = G.generateProblems({ unitKey: sel.unitKey, op: sel.op, carry: sel.carry, rem: sel.rem, form: sel.form, seed: seed });
+    var next = S.nextCode(sel);
+    return { sheet: null, draft: true, problems: probs, code: next.slice(0, -1) + '?', nextCode: next, seed: seed, sel: sel };
   }
   /** 부모 모드에서 문제지를 만들거나 고르면 어린이 모드도 그 문제지를 본다 */
   function followKid(sheet) {
@@ -520,15 +522,16 @@
     var draftSheet = { code: info.code, sel: info.sel, problems: probs, print: pmSheet };
     var pages = pmSheet === '3' ? 3 : 1;
     var page = Math.min(Math.max(1, ui.printPage || 1), pages);
-    var sheetPreview = renderSheetHTML(draftSheet, { codeText: info.code, mode: pmSheet, page: page });
+    var sheetPreview = renderSheetHTML(draftSheet, { codeText: info.code, draft: info.draft, mode: pmSheet, page: page });
     var pager = pmSheet === '3'
       ? '<div class="pager" role="tablist" aria-label="3장 미리보기 쪽">' + [1, 2, 3].map(function (n) {
         return '<button class="pg ' + (n === page ? 'on' : '') + '" data-page="' + n + '" role="tab" aria-selected="' + (n === page) + '">' + n + '쪽</button>';
       }).join('') + '<span class="pg-hint">' + page + '단계 ' + ((page - 1) * 10 + 1) + '~' + page * 10 + '번</span></div>'
       : '';
-    var sheetTags = '<span class="tag">30문제</span><span class="tag gray">' + (pmSheet === '3' ? 'A4 3장' : 'A4 1장') + '</span>' + (ot ? '<span class="tag gray">' + esc(ot) + '</span>' : '');
+    var sheetTags = (info.draft ? '<span class="tag prev">미리보기</span>' : '') + '<span class="tag">30문제</span><span class="tag gray">' + (pmSheet === '3' ? 'A4 3장' : 'A4 1장') + '</span>' + (ot ? '<span class="tag gray">' + esc(ot) + '</span>' : '');
     var madeLbl = info.sheet ? timeLabel(info.sheet.createdAt) : '';
-    var footLeft = (madeLbl ? '생성 ' + madeLbl + ' · ' : '') + '10문제씩 3단계';
+    var footLeft = info.draft ? '발행 전 미리보기 · 문제지 발행을 누르면 문제번호가 발급돼요'
+      : ((madeLbl ? '생성 ' + madeLbl + ' · ' : '') + '10문제씩 3단계');
 
     return '<div id="parent" class="view">' +
       '<div class="main">' +
@@ -544,7 +547,8 @@
             '<div class="stg-b">' +
               stepNavHTML() +
               (chips ? '<div class="pick-blk"><div class="pick-h"><span>연산 유형</span><em>고른 스텝 안에서</em></div><div class="chips6">' + chips + '</div></div>' : '') +
-              formRow +
+              '<div class="stg-f">' + formRow +
+              '<div class="issue-row"><button class="btn primary issue-b" type="button" data-action="issue-sheet">📄 문제지 발행</button></div></div>' +
               '<div data-streak-slot>' + streakHTML('parent') + '</div>' +
             '</div>' +
           '</div>' +
@@ -553,9 +557,9 @@
           '<div class="card c-sheet">' +
             '<div class="sh-head"><div class="lft">' +
               '<div class="lab">오늘의 문제지 · ' + (pmSheet === '3' ? 'A4 3장' : 'A4 1장') + '</div>' +
-              '<div class="no">' + esc(info.code) + '</div>' +
+              '<div class="no' + (info.draft ? ' draft' : '') + '">' + esc(info.code) + '</div>' +
               '<div class="chips">' + sheetTags + '</div>' +
-            '</div><button class="btn primary" data-action="print">🖨️ A4 ' + (pmSheet === '3' ? '3장(10문제씩)' : '1장(30문제)') + ' 출력</button></div>' +
+            '</div><button class="btn primary" data-action="print"' + (info.draft ? ' disabled title="문제지 발행 후 출력할 수 있어요"' : '') + '>🖨️ A4 ' + (pmSheet === '3' ? '3장(10문제씩)' : '1장(30문제)') + ' 출력</button></div>' +
             printRow +
             '<div class="mat">' + pager + '<div class="paper-wrap">' + sheetPreview + '</div></div>' +
             '<div class="sh-footbar"><span>' + esc(footLeft) + '</span><span>어린이 모드에 문제번호를 넣으면 1단계부터 채점해요</span></div>' +
@@ -620,7 +624,7 @@
     ui.pop = null;
     S.save();
     render();
-    toast(nm + ' 스텝으로 넘어갔어요 · ' + (st.parent.code || '오늘의 문제지') + ' 를 만들었어요.');
+    toast(nm + ' 스텝으로 넘어갔어요 · 미리 본 뒤 문제지 발행을 눌러 주세요.');
   }
 
   function applySelChange(patch) {
@@ -677,6 +681,26 @@
     st.parent.sel = S.normalizeSel(Object.assign({}, st.parent.sel, { form: val }));
     st.parent.code = null; st.parent.draft = null;
     S.save(); render();
+  }
+  /** 문제지 발행 — 지금 선택(코스·스텝·연산 유형·문제 형태)으로 새 30문제 문제지를 바로 만든다.
+      미리보기와 같은 seed로 문제를 만들어 미리 본 그대로 발행되고,
+      오늘 같은 선택으로 이미 발행한 문제지가 있어도 새 번호(-A2, -A3…)로 새 문제지를 낸다. */
+  function issueSheet() {
+    var st = S.state;
+    var sel = S.normalizeSel(st.parent.sel);
+    st.parent.sel = sel;
+    var k = S.selKey(sel);
+    var seed = (st.parent.draft && st.parent.draft.selKey === k) ? st.parent.draft.seed : S.randomSeed();
+    var sheet = S.createSheet(sel, seed, printMode());
+    st.parent.code = sheet.code;
+    st.parent.draft = null;
+    followKid(sheet);
+    ui.pop = null;
+    ui.printPage = 1;
+    S.save();
+    SY.schedule();
+    render();
+    toast('새 문제지 ' + sheet.code + '가 발행됐어요.');
   }
 
   function openSheetInParent(sheet) {
@@ -739,6 +763,8 @@
     bindDeleteBtns(root);
     var bp = $('[data-action="print"]', root);
     if (bp) bp.addEventListener('click', printCurrent);
+    var bi = $('[data-action="issue-sheet"]', root);
+    if (bi) bi.addEventListener('click', issueSheet);
     $all('[data-action="open-list"]', root).forEach(function (b) {
       b.addEventListener('click', function () { openCodeModal('parent'); });
     });
@@ -805,7 +831,7 @@
   function openResetModal(code) {
     code = String(code || '').trim().toUpperCase();
     var s = code ? S.findSheet(code) : null;
-    if (!s) { toast(code ? '그 문제번호를 찾을 수 없어요.' : '초기화할 오늘의 문제지가 없어요. 먼저 문제지를 만들어 주세요.', 3000); return; }
+    if (!s) { toast(code ? '그 문제번호를 찾을 수 없어요.' : '초기화할 오늘의 문제지가 없어요. 먼저 문제지를 발행해 주세요.', 3000); return; }
     var stt = S.sheetStatus(s);
     var html = '<div class="mh"><b>오늘의 답안 초기화</b><button class="mx" data-mx aria-label="닫기">✕</button></div>' +
       '<div class="mb rstm">' +
@@ -1045,7 +1071,7 @@
     if (!sheet) {
       return '<div id="kid" class="view"><div class="fempty card">' +
         '<div class="ti">불러올 문제지가 없어요</div>' +
-        '<div class="note">부모 모드에서 오늘의 문제지를 먼저 만들어 주세요.</div>' +
+        '<div class="note">부모 모드에서 오늘의 문제지를 먼저 발행해 주세요.</div>' +
         '<button class="btn primary" data-action="go-parent">👩 부모 모드로 가기</button></div></div>';
     }
     var sel = sheet.sel, u = C.unit(sel.unitKey);
@@ -1998,7 +2024,7 @@
   function printCurrent() {
     var info = resolveParent();
     var sheet = info.sheet;
-    if (!sheet) return;
+    if (!sheet) { toast('문제지 발행을 누르면 문제번호가 발급되고 출력할 수 있어요.', 2800); return; }
     var mode = printMode();
     var root = document.getElementById('print-root');
     if (mode === '3') {
@@ -2078,8 +2104,8 @@
     }
 
     if (Object.keys(st.sheets).length === 0) {
-      var sheet = S.createSheet(st.parent.sel, null, printMode());
-      st.parent.code = sheet.code;
+      // r12 — 문제지는 `문제지 발행`을 눌렀을 때만 등록한다. 처음 열면 미리보기(draft)만 보여 준다.
+      st.parent.code = null;
       S.save();
     }
     if (!st.kid.code || !st.sheets[st.kid.code]) {

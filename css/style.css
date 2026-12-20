@@ -1745,3 +1745,52 @@ body.rp-open #kid .pc-foot{visibility:hidden}
   #parent .c-cal .mc{height:40px;font-size:11px;border-radius:8px}
   #parent .c-cal .mini-sum{justify-content:center}
 }
+
+/* ============================================================================
+   r12 — 부모 모드 `오늘의 연산` 카드 안 `문제지 발행` 버튼
+   · 문제 형태(세로셈/가로셈/섞어서) 줄 바로 아래줄 · 문제 형태 줄이 없는 단원에서도 같은 자리
+   · 누르면 지금 선택으로 새 30문제 문제지를 바로 발행한다(오늘 첫 발행 -A1, 다음 -A2, -A3…)
+   ========================================================================== */
+#parent .issue-row{display:flex;width:100%}
+#parent .issue-b{width:100%;height:40px;padding:0 14px;border-radius:10px;
+  font-size:13px;font-weight:700;letter-spacing:-.005em;gap:6px}
+#parent .issue-b:active{background:#AE623F}
+@media (min-width:1100px) and (min-height:760px){
+  #parent .c-stage .issue-b{height:clamp(36px,4.6vh,42px);font-size:13.5px;border-radius:11px}
+  #parent .c-stage:has(.rec) .issue-b{height:34px;font-size:12.5px}
+}
+@media (max-width:719px){
+  #parent .issue-b{height:42px;font-size:13px}
+}
+/* r12 — 발행 전 미리보기 표시(문제번호 ? · 미리보기 태그) */
+.tag.prev{color:#8A6420;background:#FBF3DF;border-color:#EAD9B4}
+/* r12 — 문제 형태 줄 + 문제지 발행 버튼을 한 묶음으로(좁은 2단에서도 바로 아래줄에 붙게) */
+#parent .stg-f{display:flex;flex-direction:column;gap:7px;min-width:0}
+@media (min-width:1100px) and (min-height:760px){
+  #parent .c-stage .stg-f{gap:10px}
+}
+/* r12 — 연속 통과 안내(.rec-lite · .rec)가 떠도 문제지 발행 버튼까지 한 화면에 들어오게 */
+@media (min-width:1100px) and (min-height:760px){
+  #parent .c-stage:has(.rec-lite){padding-bottom:10px;gap:9px}
+  #parent .c-stage:has(.rec-lite) .stg-b{gap:8px}
+  #parent .c-stage:has(.rec-lite) .stg-f{gap:8px}
+  #parent .c-stage:has(.rec-lite) .issue-b{height:34px;font-size:12.5px}
+  #parent .c-stage:has(.rec){padding:12px 18px 11px;gap:8px}
+  #parent .c-stage:has(.rec) .stg-grid{gap:7px}
+  #parent .c-stage:has(.rec) .stg-a{gap:5px}
+  #parent .c-stage:has(.rec) .stg-b{gap:7px}
+  #parent .c-stage:has(.rec) .stg-f{gap:6px}
+  #parent .c-stage:has(.rec) .ctabs{padding:2px}
+  #parent .c-stage:has(.rec) .ctabs .ct{height:32px}
+  #parent .c-stage:has(.rec) .ti{font-size:21px}
+  #parent .c-stage:has(.rec) .tag{height:20px;padding:0 9px;font-size:11.5px}
+  #parent .c-stage:has(.rec) .sel-btn{height:46px}
+  #parent .c-stage:has(.rec) .sel-btn b{font-size:12.5px}
+  #parent .c-stage:has(.rec) .pick-blk{gap:4px}
+  #parent .c-stage:has(.rec) .ch{height:30px;font-size:12px}
+  #parent .c-stage:has(.rec) .issue-b{height:32px;font-size:12.5px}
+  #parent .c-stage:has(.rec) .rec{padding:5px 8px;border-radius:10px}
+  #parent .c-stage:has(.rec) .rec .rec-b{height:26px;padding:0 8px;font-size:11px}
+  #parent .c-stage:has(.rec) .rec .tx b{font-size:11px}
+  #parent .c-stage:has(.rec) .rec .tx span{font-size:10px}
+}
