@@ -8,7 +8,7 @@
   var M = window.M11, C = M.CURRICULUM, G = M.GEN, S = M.STORE, SY = M.SYNC;
   var VERSION = '1.1.0';
 
-  var ui = { pop: null, modal: null, printPage: 1 };
+  var ui = { pop: null, modal: null, printPage: 1, kidCalYM: null };
   /** 한 번 열어 둔 세션 상태 — 부모 모드 잠금을 이번에 한 번 통과했는지 */
   var session = { parentOk: false };
 
@@ -215,6 +215,7 @@
       '<div class="sep"></div>' + crumb + '<div class="spacer"></div>' +
       '<div class="date">' + fmtDateLong(new Date()) + '</div>' +
       '<span class="ver-chip">v' + VERSION + '</span>' +
+      (view === 'kid' ? '<button class="hbtn kcal-btn" type="button" data-hdr="kidcal" title="연산 달력" aria-label="연산 달력"><span class="em" aria-hidden="true">📅</span><span class="lb">달력</span></button>' : '') +
       '<button class="hbtn" data-hdr="refresh" title="새로고침 (새 버전 받기)" aria-label="새로고침">🔄</button>' +
       '<button class="hbtn" data-hdr="settings" title="설정" aria-label="설정">⚙️</button>' +
       '<div class="msw" role="tablist" aria-label="모드 전환">' +
@@ -239,6 +240,8 @@
     });
     var r = $('[data-hdr="refresh"]', hdr);
     if (r) r.addEventListener('click', refreshApp);
+    var kc = $('[data-hdr="kidcal"]', hdr);
+    if (kc) kc.addEventListener('click', function () { openKidCalendar(); });
   }
 
   /** 새로고침 — 시트 동기화 → 서비스워커 갱신 → 캐시 비우기 → 새로 열기 */
@@ -267,10 +270,85 @@
   }
 
   function openCalendar(from) {
+    // 어린이 모드에서는 화면을 옮기거나 부모 비밀번호를 묻지 않고 간단한 달력 팝업만 띄운다
+    if (from === 'kid') { openKidCalendar(); return; }
     var st = S.state;
     st.calFrom = from;
     st.calMonth = S.ymKey(new Date());
     setView('calendar');
+  }
+
+  /* ---------------------------------------- 어린이 모드 간단 연산 달력 팝업
+     부모 전용 기능(삭제·초기화·연속 통과 추천 등) 없이 이번 달 달력과
+     날짜별 1·2·3단계 완료 표시(민트·노랑·코랄)·오늘 표시·완료 요약만 보여 준다. */
+  function openKidCalendar(ym) {
+    ui.kidCalYM = ym || S.ymKey(new Date());
+    showKidCalendar();
+  }
+  function showKidCalendar() {
+    var base = new Date();
+    var curYM = S.ymKey(base);
+    var ym = ui.kidCalYM || curYM;
+    var parts = String(ym).split('-'), y = +parts[0], m = +parts[1] - 1;
+    if (isNaN(y) || isNaN(m) || m < 0 || m > 11) { y = base.getFullYear(); m = base.getMonth(); ym = curYM; ui.kidCalYM = ym; }
+    var md = monthData(y, m);
+    var viewYM = y + '-' + pad2(m + 1);
+    var isCur = viewYM === curYM;
+    var cellsHtml = md.cells.map(function (c) {
+      if (c.blank) return '<div class="kdc blank" aria-hidden="true"></div>';
+      var cls = 'kdc', lv = c.rec ? c.rec.stage : 0, badge = '';
+      if (lv) { cls += ' lv' + lv; badge = '<span class="kb lv' + lv + '">' + lv + '단계 ✓</span>'; }
+      else if (c.isToday) badge = '<span class="kb now">오늘</span>';
+      if (c.isToday) cls += ' today';
+      else if (c.isFut) cls += ' fut';
+      var lab = (m + 1) + '월 ' + c.day + '일' + (lv ? ' · ' + lv + '단계 완료' : '') + (c.isToday ? ' · 오늘' : '');
+      return '<div class="' + cls + '" role="listitem" aria-label="' + esc(lab) + '"><span class="d">' + c.day + '</span>' + badge + '</div>';
+    }).join('');
+    var limitDay = isCur ? base.getDate() : (viewYM < curYM ? md.days : 0);
+    var n = { 1: 0, 2: 0, 3: 0 }, solved = 0;
+    md.cells.forEach(function (c) {
+      if (c.blank || c.day > limitDay || !c.rec) return;
+      n[c.rec.stage] = (n[c.rec.stage] || 0) + 1;
+      solved++;
+    });
+    var prevYM = S.ymKey(new Date(y, m - 1, 1));
+    var nextYM = S.ymKey(new Date(y, m + 1, 1));
+    var mTxt = (isCur ? '이번 달' : (m + 1) + '월');
+    var note = solved
+      ? mTxt + '에 <b>' + solved + '일</b> 완료했어요!'
+      : mTxt + '에는 아직 기록이 없어요.<br>연산을 끝내면 날짜에 색이 칠해져요.';
+    var html = '<div class="mh"><b>📅 연산 달력</b><button class="mx" type="button" data-mx aria-label="닫기">✕</button></div>' +
+      '<div class="mb kcal-body">' +
+        '<div class="kcal-nav">' +
+          '<button class="nav" type="button" data-kcal="prev" aria-label="이전 달">‹</button>' +
+          '<span class="kcal-m" aria-live="polite">' + y + '년 ' + (m + 1) + '월</span>' +
+          '<button class="nav" type="button" data-kcal="next" aria-label="다음 달"' + (viewYM >= curYM ? ' disabled' : '') + '>›</button>' +
+          '<button class="today-btn" type="button" data-kcal="today"' + (isCur ? ' disabled' : '') + '>오늘</button>' +
+          '<div class="legend"><span class="lg"><i style="background:#8FAF86"></i>1단계에서 끝</span><span class="lg"><i style="background:#DDB86A"></i>2단계까지</span><span class="lg"><i style="background:#C08260"></i>3단계까지</span></div>' +
+        '</div>' +
+        '<div class="kcal-wd"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>' +
+        '<div class="kcal-grid" role="list" aria-label="' + y + '년 ' + (m + 1) + '월 연산 달력">' + cellsHtml + '</div>' +
+        '<div class="kcal-sum">' +
+          '<div class="kcal-note">' + note + '</div>' +
+          '<div class="kcal-cnts">' +
+            '<span class="kcnt"><i class="lv1"></i>1단계 ' + n[1] + '일</span>' +
+            '<span class="kcnt"><i class="lv2"></i>2단계 ' + n[2] + '일</span>' +
+            '<span class="kcnt"><i class="lv3"></i>3단계 ' + n[3] + '일</span>' +
+          '</div>' +
+        '</div>' +
+        '<button class="btn primary kcal-close" type="button" data-kcal="close">닫기</button>' +
+      '</div>';
+    var root = modalShell(html, 'kcal');
+    ui.modal = { type: 'kidcal' };
+    $all('[data-kcal]', root).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var act = b.getAttribute('data-kcal');
+        if (act === 'close') { closeModal(); return; }
+        if (act === 'prev') { openKidCalendar(prevYM); return; }
+        if (act === 'next') { if (viewYM < curYM) openKidCalendar(nextYM); return; }
+        if (act === 'today') { openKidCalendar(curYM); return; }
+      });
+    });
   }
   /** 부모 화면(부모 모드·연산 달력)은 잠금을 통과해야 열린다. 어린이 모드로 나가는 건 잠금 없음. */
   function setView(view) {
