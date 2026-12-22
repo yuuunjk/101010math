@@ -776,7 +776,7 @@
     ui.pop = null;
     ui.printPage = 1;
     S.save();
-    SY.schedule();
+    SY.syncNow();   // r14 — 발행도 바로 시트로 보낸다
     render();
     toast('새 문제지 ' + sheet.code + '가 발행됐어요.');
   }
@@ -897,7 +897,7 @@
         var ok = S.deleteSheet(code);
         closeModal();
         if (!ok) { toast('그 문제번호를 찾을 수 없어요.'); render(); return; }
-        SY.schedule();
+        SY.syncNow();   // r14 — 삭제도 바로 시트로 보낸다
         render();
         toast(s.code + ' 문제지를 지웠어요.');
         if (from === 'list') openCodeModal('parent');
@@ -928,7 +928,7 @@
         var ok = S.resetSheet(code);
         closeModal();
         if (!ok) { toast('그 문제번호를 찾을 수 없어요.'); render(); return; }
-        SY.schedule();
+        SY.syncNow();   // r14 — 초기화는 기다리지 않고 바로 시트로 보낸다
         render();
         toast('답안을 초기화했어요. 어린이 모드에서 1단계 1번부터 다시 풀 수 있어요.', 3400);
       });
@@ -2237,7 +2237,7 @@
       var hh = String(location.hash || '').replace('#', '');
       if ((hh === 'kid' || hh === 'calendar' || hh === 'parent') && hh !== S.state.view) setView(hh);
     });
-    setInterval(function () { if (!document.hidden && SY.configured()) SY.syncNow(); }, 60000);
+    setInterval(function () { if (!document.hidden && SY.configured()) SY.syncNow(); }, 10000);   // r14 — 60초 → 10초
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
