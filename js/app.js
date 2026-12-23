@@ -1345,6 +1345,7 @@
       if (ok) correct++; else wrong.push(p.no);
     });
     ss.graded = true; ss.correct = correct; ss.wrong = wrong;
+    ss.gradedAt = Date.now();   // r15 — 실제 풀이 날짜 보조 기록 (달력에 연결이 없을 때 대비)
     var dk = S.dateKey(new Date());
     var fin = 0;
     if (correct === 10) fin = stage;

@@ -312,10 +312,22 @@
     return true;
   }
 
+  /** 달력에 그날 끝낸 단계를 기록한다 — 어느 스텝 문제였는지(unitKey)까지 함께 남긴다 */
   function recordCalendar(dk, stage, code) {
+    code = String(code || '').trim().toUpperCase();
     var cur = state.calendar[dk];
-    var next = cur ? { stage: Math.max(cur.stage || 0, stage), code: (cur.stage || 0) > stage ? cur.code : code, updatedAt: Date.now() }
-                   : { stage: stage, code: code, updatedAt: Date.now() };
+    var keepCur = !!cur && (Number(cur.stage) || 0) > stage;
+    var winCode = keepCur ? cur.code : code;
+    var winSh = state.sheets[winCode];
+    var winUnit = keepCur
+      ? ((cur.unitKey || (winSh && winSh.sel && winSh.sel.unitKey)) || '')
+      : (((winSh && winSh.sel && winSh.sel.unitKey)) || '');
+    var next = {
+      stage: cur ? Math.max(Number(cur.stage) || 0, stage) : stage,
+      code: winCode,
+      unitKey: winUnit,
+      updatedAt: Date.now()
+    };
     state.calendar[dk] = next;
     save();
     return next;
@@ -346,14 +358,48 @@
     return { text: '1단계 채점 전', ok: false, done: 0 };
   }
 
-  /** 그 단원에서 1단계(1~10번)를 10/10으로 끝낸 날 ("YYYY-MM-DD" → 1) */
+  /** 그 스텝에서 1단계(1~10번)를 10/10으로 끝낸 날 ("YYYY-MM-DD" → 1)
+      — 문제지 발행 날짜(s.date)가 아니라 연산 달력에 기록된 실제로 풀어 통과한 날짜(dk) 기준.
+      달력 항목의 unitKey(예전 항목은 문제지 sel.unitKey)로 스텝을 가리고,
+      문제지가 남아 있으면 그 문제지 1단계가 10/10인지 확인한다. */
   function stage1PassDays(unitKey) {
     var days = {};
-    Object.keys(state.sheets).forEach(function (k) {
-      var s = state.sheets[k];
-      if (!s || !s.date || !s.sel || s.sel.unitKey !== unitKey) return;
-      var st = (s.progress && s.progress.stages) ? s.progress.stages[1] : null;
-      if (st && st.graded && st.correct === 10) days[s.date] = 1;
+    var sheets = state.sheets || {};
+    var cal = state.calendar || {};
+    function codeOf(v) { return String(v || '').trim().toUpperCase(); }
+    function sheetUnit(code) { var s = sheets[code]; return (s && s.sel && s.sel.unitKey) || ''; }
+    function pass1(code) {
+      var s = sheets[code];
+      var st = (s && s.progress && s.progress.stages) ? s.progress.stages[1] : null;
+      return !!(st && st.graded && st.correct === 10);
+    }
+    // 1) 달력에 기록된 실제 풀이 날짜(dk)가 우선
+    Object.keys(cal).forEach(function (dk) {
+      var r = cal[dk]; if (!r) return;
+      var code = codeOf(r.code);
+      if (!code || (Number(r.stage) || 0) < 1) return;
+      if ((r.unitKey || sheetUnit(code)) !== unitKey) return;
+      if (sheets[code]) {
+        // 문제지가 남아 있으면 1단계 10/10 통과가 확인돼야 한다 (초기화 등으로 사라졌으면 세지 않는다)
+        if (pass1(code)) days[dk] = 1;
+        return;
+      }
+      // 지워진 문제지 — 달력에 1단계 통과(1)로 기록된 날만 인정
+      if ((Number(r.stage) || 0) === 1) days[dk] = 1;
+    });
+    // 2) 보조 — 달력에 연결이 없는 과거 기록(이 수정 전 데이터 등)은 문제지에서 보충
+    Object.keys(sheets).forEach(function (code) {
+      var s = sheets[code];
+      if (!s || !s.sel || s.sel.unitKey !== unitKey || !pass1(code)) return;
+      var c = codeOf(code);
+      var inCal = Object.keys(cal).some(function (dk) {
+        var r = cal[dk]; return r && codeOf(r.code) === c;
+      });
+      if (inCal) return;   // 달력에 잡힌 날이 있으면 그 날짜가 기준
+      var st = s.progress.stages[1];
+      var fb = st.gradedAt ? dkOf(st.gradedAt, '') : '';
+      if (!fb) fb = dkOf(s.date, '');
+      if (fb) days[fb] = 1;
     });
     return days;
   }
@@ -436,10 +482,14 @@
       var resetAt = (state.calResets && state.calResets[dk]) || 0;
       if (resetAt && (Number(r.updatedAt) || 0) <= resetAt) return;
       var l = state.calendar[dk];
-      if (!l) { state.calendar[dk] = r; changed = true; return; }
-      var stage = Math.max(l.stage || 0, r.stage || 0);
-      if (stage !== l.stage) {
-        state.calendar[dk] = { stage: stage, code: (r.stage || 0) > (l.stage || 0) ? r.code : l.code, updatedAt: Math.max(l.updatedAt || 0, r.updatedAt || 0) };
+      if (!l) { state.calendar[dk] = Object.assign({}, r); changed = true; return; }
+      var rWin = (Number(r.stage) || 0) > (Number(l.stage) || 0);
+      var w = rWin ? r : l;
+      var ws = state.sheets[w.code];
+      var wUnit = w.unitKey || (ws && ws.sel && ws.sel.unitKey) || '';
+      var stage = Math.max(Number(l.stage) || 0, Number(r.stage) || 0);
+      if (stage !== l.stage || (wUnit && wUnit !== l.unitKey)) {
+        state.calendar[dk] = { stage: stage, code: w.code, unitKey: wUnit, updatedAt: Math.max(l.updatedAt || 0, r.updatedAt || 0) };
         changed = true;
       }
     });
