@@ -1958,6 +1958,400 @@
     setTimeout(measure, 0);
   }
 
+  /* ---------- 부모 모드 잠금 화면 (승인 시안: 2단 스튜디오) ----------
+     기존 잠금 로직(lockCheck 검증 · 1004 비상비번 · 시트 비번 동기화)은 그대로 두고 화면만 바꾼다.
+     비상비번(1004)은 화면·힌트·예시 어디에도 드러내지 않고, 키패드는 눌러도 색이 바뀌지 않는다(스텔스).
+     비밀번호 4자리 → lockCheck(v), 패턴 → 점 문자열('0-1-2-5')을 lockCheck(v) 로 검증한다. */
+  var LOCK_SCENE_T = `<div class="lks-scene" role="dialog" aria-modal="true" aria-label="@@TITLE@@">
+  <button type="button" class="lks-close" id="lks-close" aria-label="닫기" title="닫기">✕</button>
+
+  <!-- 왼쪽: 웰컴 패널 -->
+  <section class="lks-welcome" aria-label="연산 챌린지">
+    <div class="lks-brand">
+      <div class="lks-logo" aria-hidden="true">
+        <svg viewBox="0 0 40 40">
+          <rect x="4.5" y="4.5" width="14.5" height="14.5" rx="4.5" fill="#7fd6cd"/>
+          <rect x="21" y="4.5" width="14.5" height="14.5" rx="4.5" fill="#ffd980"/>
+          <rect x="4.5" y="21" width="14.5" height="14.5" rx="4.5" fill="#ffb9a6"/>
+          <rect x="21" y="21" width="14.5" height="14.5" rx="4.5" fill="#9fd0f2"/>
+          <g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round">
+            <path d="M11.8 8.6 v6 M8.8 11.6 h6"/>
+            <path d="M8.8 8.6 l6 6 M14.8 8.6 l-6 6"/>
+            <path d="M25 27.8 h6.5 M28.2 31 h6.5"/>
+          </g>
+          <path d="M8 31.6 h7.5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <h1>연산 챌린지 <i class="d1"></i><i class="d2"></i><i class="d3"></i></h1>
+    </div>
+
+    <!-- 아기자기한 스터디 데스크 일러스트 -->
+    <svg class="lks-art" viewBox="0 0 640 440" aria-hidden="true">
+      <defs>
+        <linearGradient id="mtMat" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#c4ebe4"/><stop offset=".55" stop-color="#a3ddd6"/><stop offset="1" stop-color="#8ad0ca"/>
+        </linearGradient>
+        <linearGradient id="mtPencil" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#ffe9a0"/><stop offset=".55" stop-color="#ffd670"/><stop offset="1" stop-color="#f2b844"/>
+        </linearGradient>
+        <linearGradient id="mtWoodA" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#f2d8b0"/><stop offset="1" stop-color="#d3aa75"/>
+        </linearGradient>
+        <linearGradient id="mtWoodB" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#e9c797"/><stop offset="1" stop-color="#c99a63"/>
+        </linearGradient>
+        <linearGradient id="mtSilver" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#f3f7fa"/><stop offset=".5" stop-color="#cdd6de"/><stop offset="1" stop-color="#9fb0bd"/>
+        </linearGradient>
+        <g id="mtSpark"><path d="M0 -11 Q1.4 -1.4 11 0 Q1.4 1.4 0 11 Q-1.4 1.4 -11 0 Q-1.4 -1.4 0 -11 Z"/></g>
+        <g id="mtStar5"><path d="M0 -14 l4.1 8.4 9.3 1.3 -6.7 6.6 1.6 9.2 -8.3 -4.4 -8.3 4.4 1.6 -9.2 -6.7 -6.6 9.3 -1.3z"/></g>
+        <g id="mtBlock">
+          <rect x="-27" y="-31" width="54" height="62" rx="15" fill="#000" opacity=".12"/>
+          <rect x="-27" y="-33" width="54" height="60" rx="15" fill="currentColor"/>
+          <rect x="-21" y="-28" width="42" height="9" rx="4.5" fill="#fff" opacity=".38"/>
+        </g>
+      </defs>
+
+      <!-- 부드러운 배경 블롭 -->
+      <path d="M52 262 C34 130 168 26 328 30 C486 34 612 122 592 266 C576 374 476 426 326 426 C176 426 68 366 52 262 Z" fill="#dff3ee"/>
+      <path d="M96 252 C84 154 190 68 322 70 C452 72 560 144 548 258 C536 346 452 388 326 390 C198 392 108 342 96 252 Z" fill="#effaf7" opacity=".9"/>
+      <g fill="#fff" opacity=".85">
+        <circle cx="140" cy="212" r="5"/><circle cx="106" cy="262" r="3.5"/><circle cx="582" cy="212" r="4"/>
+        <circle cx="548" cy="276" r="3.5"/><circle cx="470" cy="52" r="3.5"/>
+      </g>
+
+      <!-- 스카이민트 스터디 매트 -->
+      <ellipse cx="320" cy="420" rx="268" ry="13" fill="#1f6b68" opacity=".16"/>
+      <rect x="44" y="280" width="552" height="118" rx="32" fill="url(#mtMat)"/>
+      <rect x="58" y="288" width="524" height="9" rx="4.5" fill="#fff" opacity=".4"/>
+      <rect x="62" y="296" width="516" height="88" rx="24" fill="none" stroke="#ffffff" stroke-width="3" stroke-dasharray="2 10" stroke-linecap="round" opacity=".85"/>
+      <rect x="52" y="386" width="536" height="26" rx="13" fill="#7cc6c0"/>
+      <rect x="52" y="386" width="536" height="26" rx="13" fill="none" stroke="#63b0aa" stroke-width="2" opacity=".5"/>
+
+      <!-- 연필 (뒤쪽 왼쪽) -->
+      <g transform="translate(128 250) rotate(30)">
+        <rect x="-17" y="-152" width="34" height="32" rx="10" fill="#f59a8e" stroke="#dd7d70" stroke-width="2.4"/>
+        <rect x="-10" y="-148" width="7" height="22" rx="3.5" fill="#fff" opacity=".45"/>
+        <rect x="-17" y="-124" width="34" height="20" fill="url(#mtSilver)" stroke="#8fa1ae" stroke-width="2.2"/>
+        <path d="M-17 -118 H17 M-17 -110 H17" stroke="#8fa1ae" stroke-width="1.6" opacity=".7"/>
+        <rect x="-17" y="-106" width="34" height="144" fill="url(#mtPencil)" stroke="#d9a53a" stroke-width="2.2"/>
+        <rect x="-8" y="-104" width="9" height="140" fill="#fff" opacity=".35"/>
+        <rect x="8" y="-104" width="9" height="140" fill="#d99a2c" opacity=".5"/>
+        <polygon points="-17,36 17,36 0,76" fill="#f6d9ad" stroke="#d3a970" stroke-width="2.2" stroke-linejoin="round"/>
+        <polygon points="-6.4,61 6.4,61 0,76" fill="#5d5852"/>
+      </g>
+
+      <!-- 주판 (뒤쪽 오른쪽) -->
+      <g transform="translate(450 222) rotate(-3)">
+        <ellipse cx="4" cy="92" rx="90" ry="10" fill="#1f6b68" opacity=".16"/>
+        <rect x="-88" y="-85" width="176" height="170" rx="22" fill="url(#mtWoodB)"/>
+        <rect x="-88" y="-91" width="176" height="170" rx="22" fill="url(#mtWoodA)" stroke="#c1915c" stroke-width="2.6"/>
+        <rect x="-70" y="-73" width="140" height="134" rx="12" fill="#eef8f5" stroke="#d1b78d" stroke-width="2.2"/>
+        <!-- 막대 -->
+        <g stroke="#c09561" stroke-width="4.5" stroke-linecap="round">
+          <path d="M-70 -50 H70"/><path d="M-70 -16 H70"/><path d="M-70 18 H70"/><path d="M-70 52 H70"/>
+        </g>
+        <!-- 구슬 4줄 -->
+        <g>
+          <g fill="#f7a690" stroke="#de836c" stroke-width="2">
+            <rect x="-64" y="-64" width="23" height="28" rx="11"/><rect x="-39" y="-64" width="23" height="28" rx="11"/>
+            <rect x="14" y="-64" width="23" height="28" rx="11"/><rect x="39" y="-64" width="23" height="28" rx="11"/>
+          </g>
+          <g fill="#7fd6cd" stroke="#58b9b0" stroke-width="2">
+            <rect x="-64" y="-30" width="23" height="28" rx="11"/><rect x="-39" y="-30" width="23" height="28" rx="11"/><rect x="-14" y="-30" width="23" height="28" rx="11"/>
+            <rect x="39" y="-30" width="23" height="28" rx="11"/>
+          </g>
+          <g fill="#ffd36e" stroke="#e2b247" stroke-width="2">
+            <rect x="-14" y="4" width="23" height="28" rx="11"/><rect x="11" y="4" width="23" height="28" rx="11"/>
+            <rect x="36" y="4" width="23" height="28" rx="11"/>
+          </g>
+          <g fill="#8fc8ee" stroke="#69aadb" stroke-width="2">
+            <rect x="-64" y="38" width="23" height="28" rx="11"/><rect x="-39" y="38" width="23" height="28" rx="11"/>
+            <rect x="-14" y="38" width="23" height="28" rx="11"/><rect x="11" y="38" width="23" height="28" rx="11"/><rect x="36" y="38" width="23" height="28" rx="11"/>
+          </g>
+          <!-- 구슬 하이라이트 -->
+          <g fill="#fff" opacity=".5">
+            <rect x="-60" y="-61" width="15" height="5" rx="2.5"/><rect x="18" y="-61" width="15" height="5" rx="2.5"/>
+            <rect x="-60" y="-27" width="15" height="5" rx="2.5"/><rect x="43" y="-27" width="15" height="5" rx="2.5"/>
+            <rect x="-10" y="7" width="15" height="5" rx="2.5"/><rect x="40" y="7" width="15" height="5" rx="2.5"/>
+            <rect x="-60" y="41" width="15" height="5" rx="2.5"/><rect x="-10" y="41" width="15" height="5" rx="2.5"/><rect x="40" y="41" width="15" height="5" rx="2.5"/>
+          </g>
+        </g>
+      </g>
+
+      <!-- 숫자 블록 피라미드 (가운데 앞) -->
+      <g transform="translate(330 330)">
+        <ellipse cx="0" cy="32" rx="74" ry="10" fill="#1f6b68" opacity=".18"/>
+        <g transform="translate(-31 0) rotate(-3)" color="#7fd6cd">
+          <use href="#mtBlock"/>
+          <text x="0" y="11" text-anchor="middle" font-family="BusanDandi, sans-serif" font-weight="800" font-size="31" fill="#ffffff">1</text>
+        </g>
+        <g transform="translate(31 0) rotate(3)" color="#8fc8ee">
+          <use href="#mtBlock"/>
+          <text x="0" y="11" text-anchor="middle" font-family="BusanDandi, sans-serif" font-weight="800" font-size="31" fill="#ffffff">2</text>
+        </g>
+        <g transform="translate(0 -60) rotate(-2)" color="#ffd36e">
+          <use href="#mtBlock"/>
+          <text x="0" y="10" text-anchor="middle" font-family="BusanDandi, sans-serif" font-weight="800" font-size="31" fill="#ffffff">3</text>
+        </g>
+      </g>
+
+      <!-- 지우개 (앞쪽 왼쪽) -->
+      <g transform="translate(196 348) rotate(-11)">
+        <ellipse cx="4" cy="26" rx="44" ry="8" fill="#1f6b68" opacity=".18"/>
+        <rect x="-40" y="-23" width="80" height="46" rx="14" fill="#8fc8ee" stroke="#69aadb" stroke-width="2.6"/>
+        <rect x="-40" y="-23" width="50" height="46" rx="14" fill="#fbfdff" stroke="#b9d9f2" stroke-width="2.6"/>
+        <rect x="0" y="-11" width="4" height="22" rx="2" fill="#b9d9f2"/>
+        <path d="M-32 -14 Q-30 -19 -22 -18" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".9"/>
+        <use href="#mtStar5" transform="translate(-16 0) scale(.62)" fill="#ffd980"/>
+        <path d="M10 -12 Q14 -16 22 -14" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+        <circle cx="44" cy="22" r="3.4" fill="#8fc8ee"/><circle cx="52" cy="16" r="2.4" fill="#8fc8ee"/><circle cx="38" cy="27" r="2" fill="#69aadb"/>
+      </g>
+
+      <!-- 별 도장 (앞쪽 오른쪽) -->
+      <g transform="translate(550 348) rotate(8) scale(1.08)">
+        <ellipse cx="4" cy="14" rx="46" ry="8" fill="#1f6b68" opacity=".18"/>
+        <rect x="-11" y="-66" width="22" height="38" rx="11" fill="url(#mtWoodA)" stroke="#c1915c" stroke-width="2.4"/>
+        <circle cx="0" cy="-74" r="15" fill="#f6ddb8" stroke="#c1915c" stroke-width="2.4"/>
+        <circle cx="-5" cy="-79" r="4" fill="#fff" opacity=".7"/>
+        <rect x="-29" y="-36" width="58" height="28" rx="9" fill="#f7a48e" stroke="#dd7d70" stroke-width="2.4"/>
+        <rect x="-35" y="-12" width="70" height="20" rx="7" fill="#e38973" stroke="#c96e5a" stroke-width="2.4"/>
+        <rect x="-30" y="6" width="60" height="6" rx="3" fill="#b96250"/>
+        <use href="#mtStar5" transform="translate(0 -22) scale(.6)" fill="#fff6e8"/>
+        <path d="M-22 -30 Q-20 -33 -15 -33" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".7"/>
+      </g>
+      <!-- 도장 찍힌 별 -->
+      <g transform="translate(492 372) rotate(-10)" opacity=".9">
+        <circle cx="0" cy="0" r="19" fill="none" stroke="#f7a48e" stroke-width="3" stroke-dasharray="4 5" stroke-linecap="round"/>
+        <use href="#mtStar5" transform="scale(.78)" fill="#f7a48e"/>
+      </g>
+
+      <!-- 떠 있는 연산 스티커 -->
+      <g transform="translate(318 88) rotate(-8)">
+        <rect x="-19" y="-19" width="38" height="38" rx="12" fill="#9fd0f2" stroke="#7db8e4" stroke-width="2.4"/>
+        <path d="M0 -9 V9 M-9 0 H9" stroke="#fff" stroke-width="4.4" stroke-linecap="round"/>
+      </g>
+      <g transform="translate(424 108) rotate(9)">
+        <rect x="-16" y="-16" width="32" height="32" rx="10" fill="#ffd980" stroke="#eabb55" stroke-width="2.4"/>
+        <path d="M-7 0 H7" stroke="#fff" stroke-width="4.4" stroke-linecap="round"/>
+      </g>
+      <g transform="translate(244 62) rotate(6)">
+        <rect x="-13" y="-13" width="26" height="26" rx="8.5" fill="#f7b8a6" stroke="#e2957f" stroke-width="2.2"/>
+        <text x="0" y="6" text-anchor="middle" font-family="BusanDandi, sans-serif" font-weight="800" font-size="18" fill="#fff">×</text>
+      </g>
+
+      <!-- 반짝이 -->
+      <use href="#mtSpark" transform="translate(298 128) scale(.62)" fill="#ffd166"/>
+      <use href="#mtSpark" transform="translate(490 96) scale(.55)" fill="#ffffff"/>
+      <use href="#mtSpark" transform="translate(592 232) scale(.6)" fill="#7fd6cd"/>
+      <use href="#mtSpark" transform="translate(76 122) scale(.66)" fill="#8fc8ee"/>
+      <use href="#mtSpark" transform="translate(614 268) scale(.5)" fill="#ffd166"/>
+      <use href="#mtSpark" transform="translate(376 138) scale(.46)" fill="#ffffff"/>
+      <use href="#mtSpark" transform="translate(256 346) scale(.5)" fill="#ffd166"/>
+      <use href="#mtSpark" transform="translate(86 300) scale(.5)" fill="#ffffff"/>
+    </svg>
+
+    <!-- 차분한 안내 문구 -->
+    <div class="lks-copy">
+      <span class="lks-eyebrow">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.6 7.2V5.4a3.4 3.4 0 0 1 6.8 0v1.8" fill="none" stroke="#2e8d88" stroke-width="1.9" stroke-linecap="round"/><rect x="2.6" y="7" width="10.8" height="7.2" rx="2.6" fill="#2e8d88"/><circle cx="8" cy="10.4" r="1.3" fill="#e2f4f0"/><rect x="7.3" y="10.8" width="1.4" height="2.2" rx=".7" fill="#e2f4f0"/></svg>
+        부모 · 선생님 잠금
+      </span>
+      <h2>부모·선생님이 열어 주세요</h2>
+      <p>부모 모드와 설정은 어른만 열 수 있어요.<br>부모님이 오른쪽에서 비밀번호나 패턴을 넣으면 부모 모드로 들어가요.</p>
+    </div>
+  </section>
+
+  <!-- 오른쪽: 파스텔 프레임 키패드 -->
+  <section class="lks-studio" aria-label="부모 모드 잠금 입력">
+    <div class="lks-frame">
+      <div class="lks-panel">
+        <div class="lks-emblem" aria-hidden="true">
+          <svg viewBox="0 0 26 26"><path d="M7.4 11.4V8.8a5.6 5.6 0 0 1 11.2 0v2.6" fill="none" stroke="#2f9a94" stroke-width="3" stroke-linecap="round"/><rect x="4.2" y="11" width="17.6" height="12.2" rx="4.4" fill="#2f9a94"/><circle cx="13" cy="16.6" r="2.1" fill="#e6f7f3"/><rect x="11.9" y="17.2" width="2.2" height="3.6" rx="1.1" fill="#e6f7f3"/></svg>
+        </div>
+        <h2 id="lks-title">@@TITLE@@</h2>
+        <p class="lks-panel-sub">비밀번호나 패턴으로 열 수 있어요</p>
+
+        <!-- 비밀번호 | 패턴 세그먼트 -->
+        <div class="lks-tabs" role="tablist" aria-label="잠금 방식">
+          <button type="button" role="tab" class="lks-tab on" data-tab="pin" aria-selected="true" aria-controls="panePin">
+            <svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="5" cy="5" r="2.1" fill="currentColor"/><circle cx="13" cy="5" r="2.1" fill="currentColor"/><circle cx="5" cy="13" r="2.1" fill="currentColor"/><circle cx="13" cy="13" r="2.1" fill="currentColor"/></svg>
+            비밀번호
+          </button>
+          <button type="button" role="tab" class="lks-tab" data-tab="pat" aria-selected="false" aria-controls="panePat">
+            <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 13 L4 5 L13 5 L13 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="4" cy="13" r="2.3" fill="currentColor"/><circle cx="13" cy="13" r="2.3" fill="currentColor"/><circle cx="4" cy="5" r="2.3" fill="currentColor"/><circle cx="13" cy="5" r="2.3" fill="currentColor"/></svg>
+            패턴
+          </button>
+        </div>
+
+        <!-- 비밀번호 입력 -->
+        <section class="lks-pane" id="panePin" data-pane="pin" role="tabpanel" aria-label="비밀번호 입력">
+          <div class="lks-dots" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+          <div class="lks-pad">
+            <button type="button" class="lks-key" data-k="1">1</button>
+            <button type="button" class="lks-key" data-k="2">2</button>
+            <button type="button" class="lks-key" data-k="3">3</button>
+            <button type="button" class="lks-key" data-k="4">4</button>
+            <button type="button" class="lks-key" data-k="5">5</button>
+            <button type="button" class="lks-key" data-k="6">6</button>
+            <button type="button" class="lks-key" data-k="7">7</button>
+            <button type="button" class="lks-key" data-k="8">8</button>
+            <button type="button" class="lks-key" data-k="9">9</button>
+            <button type="button" class="lks-key lks-key-soft" data-k="clear">전체삭제</button>
+            <button type="button" class="lks-key" data-k="0">0</button>
+            <button type="button" class="lks-key lks-key-del" data-k="del" aria-label="지우기">
+              <svg viewBox="0 0 20 18" aria-hidden="true"><path d="M8 2.6 H15.8 a2.5 2.5 0 0 1 2.5 2.5 v7.8 a2.5 2.5 0 0 1 -2.5 2.5 H8 L2.6 9 Z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/><path d="M10.8 6.5 L14.8 10.5 M14.8 6.5 L10.8 10.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>
+              지우기
+            </button>
+          </div>
+        </section>
+
+        <!-- 패턴 입력 -->
+        <section class="lks-pane" id="panePat" data-pane="pat" role="tabpanel" aria-label="패턴 입력" hidden>
+          <div class="lks-patbox" id="lks-pat">
+            <svg class="lks-patsvg" viewBox="0 0 292 292" aria-hidden="true">
+              <polyline id="lks-line" points="" fill="none" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/>
+            </svg>
+            <div class="lks-patgrid">
+              <div class="lks-patdot"><i></i></div><div class="lks-patdot"><i></i></div><div class="lks-patdot"><i></i></div>
+              <div class="lks-patdot"><i></i></div><div class="lks-patdot"><i></i></div><div class="lks-patdot"><i></i></div>
+              <div class="lks-patdot"><i></i></div><div class="lks-patdot"><i></i></div><div class="lks-patdot"><i></i></div>
+            </div>
+          </div>
+          <p class="lks-patint">점 4개 이상을 이어 그려 주세요</p>
+        </section>
+
+        <div class="lks-msg" id="lks-msg" role="status" aria-live="polite"></div>
+        <div class="lks-foot">
+          <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.2 l1.8 3.7 4 .6 -2.9 2.8 .7 4 -3.6 -1.9 -3.6 1.9 .7 -4 -2.9 -2.8 4 -.6z" fill="#8fd9b8"/></svg>
+          부모님만 여실 수 있어요
+        </div>
+      </div>
+    </div>
+  </section>
+</div>`;
+
+  function lockKindHint(kind) {
+    var c = lockCfg();
+    if (kind === 'pin' && !c.pin) return '아직 비밀번호를 정하지 않았어요. ⚙️ 설정에서 정할 수 있어요.';
+    if (kind === 'pat' && !c.pat) return '아직 패턴을 정하지 않았어요. ⚙️ 설정 → 패턴으로 정할 수 있어요.';
+    return '';
+  }
+
+  function openLockScene(title, onValue) {
+    var root = document.getElementById('modal-root');
+    root.innerHTML = LOCK_SCENE_T.replace(/@@TITLE@@/g, esc(title));
+    ui.modal = { type: 'lock' };
+
+    var msg = $('#lks-msg', root);
+    var tabBtns = $all('.lks-tab', root), panes = $all('.lks-pane', root);
+    var cur = lockStartMode() === 'pattern' ? 'pat' : 'pin';
+    var errMsg = '';
+
+    function paintMsg() {
+      if (errMsg) { msg.textContent = errMsg; msg.classList.remove('hint'); return; }
+      var h = lockKindHint(cur);
+      msg.textContent = h;
+      msg.classList.toggle('hint', !!h);
+    }
+    function setTab(name) {
+      cur = name; errMsg = '';
+      tabBtns.forEach(function (t) {
+        var on = t.getAttribute('data-tab') === name;
+        t.classList.toggle('on', on);
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      panes.forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== name; });
+      paintMsg();
+    }
+    tabBtns.forEach(function (t) {
+      t.addEventListener('click', function () {
+        var to = t.getAttribute('data-tab');
+        if (to !== cur) setTab(to);
+      });
+    });
+    $('#lks-close', root).addEventListener('click', closeModal);
+
+    /* 스텔스 키패드 — 누른 숫자는 강조하지 않고 점만 채워진다 */
+    var pin = '';
+    var dots = $all('.lks-dots span', root);
+    function paintDots() { dots.forEach(function (d, i) { d.classList.toggle('on', i < pin.length); }); }
+    $all('.lks-key', root).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var k = b.getAttribute('data-k');
+        if (k === 'clear') pin = '';
+        else if (k === 'del') pin = pin.slice(0, -1);
+        else if (pin.length < 4) pin += k;
+        paintDots();
+        if (errMsg) { errMsg = ''; paintMsg(); }
+        if (pin.length === 4) {
+          var v = pin;
+          setTimeout(function () {
+            if (onValue(v) === false) { pin = ''; paintDots(); errMsg = '비밀번호가 맞지 않아요'; paintMsg(); }
+          }, 90);
+        }
+      });
+    });
+
+    /* 3×3 패턴 — 좌표는 시안 SVG(0 0 292 292) 기준, 이은 점 문자열('0-1-2-5')로 검증 */
+    var patBox = $('#lks-pat', root), line = $('#lks-line', root), pdots = $all('.lks-patdot', root);
+    var PS = 292, HIT_R = 46, path = [], dragging = false;
+    var centers = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(function (i) {
+      return { x: (i % 3 + 0.5) * PS / 3, y: (Math.floor(i / 3) + 0.5) * PS / 3 };
+    });
+    function patPoint(clientX, clientY) {
+      var r = patBox.getBoundingClientRect();
+      return { x: (clientX - r.left) * PS / Math.max(1, r.width), y: (clientY - r.top) * PS / Math.max(1, r.height) };
+    }
+    function patDraw(curPt) {
+      var pts = path.map(function (i) { return centers[i].x.toFixed(1) + ',' + centers[i].y.toFixed(1); });
+      if (curPt) pts.push(curPt.x.toFixed(1) + ',' + curPt.y.toFixed(1));
+      line.setAttribute('points', pts.join(' '));
+      pdots.forEach(function (d, i) { d.classList.toggle('on', path.indexOf(i) >= 0); });
+    }
+    function patReset() { path = []; patDraw(); }
+    function patHit(p) {
+      var best = -1, bd = 1e9;
+      centers.forEach(function (cc, i) {
+        var dx = p.x - cc.x, dy = p.y - cc.y, d = dx * dx + dy * dy;
+        if (d < bd) { bd = d; best = i; }
+      });
+      return bd <= HIT_R * HIT_R ? best : -1;
+    }
+    function patAdd(i) { if (i >= 0 && path.indexOf(i) < 0) { path.push(i); patDraw(); } }
+    patBox.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); dragging = true;
+      try { patBox.setPointerCapture(e.pointerId); } catch (er) { /* noop */ }
+      path = []; errMsg = ''; paintMsg();
+      var p0 = patPoint(e.clientX, e.clientY);
+      patAdd(patHit(p0));
+      patDraw(p0);
+    });
+    patBox.addEventListener('pointermove', function (e) {
+      if (!dragging) return;
+      e.preventDefault();
+      var p = patPoint(e.clientX, e.clientY);
+      patAdd(patHit(p));
+      patDraw(p);
+    });
+    function patFinish() {
+      if (!dragging) return;
+      dragging = false;
+      patDraw();
+      if (path.length >= 4) {
+        var v = path.join('-');
+        if (onValue(v) === false) { patReset(); errMsg = '패턴이 맞지 않아요'; paintMsg(); }
+      } else if (path.length) {
+        patReset(); errMsg = '4개 이상 이어 주세요'; paintMsg();
+      }
+    }
+    patBox.addEventListener('pointerup', patFinish);
+    patBox.addEventListener('pointercancel', patFinish);
+
+    paintDots();
+    setTab(cur);
+  }
+
   function askLock(title, onOk) {
     function verify(v) {
       if (!lockCheck(v)) return false;
@@ -1965,8 +2359,7 @@
       onOk();
       return true;
     }
-    if (lockStartMode() === 'pattern') askPattern(title, LOCK_SUB_PAT, verify, { tabs: true, allowPin: true });
-    else askPin(title, LOCK_SUB_PIN, verify, { tabs: true, allowPattern: true });
+    openLockScene(title, verify);
   }
   function requireLock(onOk) { askLock('설정 잠금', onOk); }
 
