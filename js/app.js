@@ -1,7 +1,9 @@
 /* 11math · 텐텐텐 연산 챌린지 v1.1.0
    - 부모 모드: 코스(학년·학기별 / 영역별) → 학년·학기 → 마당 → 스텝, 인쇄 구성 1장/3장
    - 어린이 모드: 한 문제씩 크게 (1~10 번호 바 · 문제 카드 · 키패드) — 2026-12-18 확정 시안
-   - 문제지는 A4 1장(30문제) 또는 A4 3장(단계별 10문제씩) */
+   - 문제지는 A4 1장(30문제) 또는 A4 3장(단계별 10문제씩)
+   - r17: 어린이 모드가 기본 — 루틴 '오늘의 공부'에서 ?mode=kid 로 열면 저장된 마지막 모드와 상관없이 어린이 모드로 시작하고,
+          해시 없는 새 진입(직접 열기·홈 화면 아이콘)도 어린이 모드다. 부모 모드는 잠금을 거쳐 들어가며 새로고침 때만 #parent 해시로 유지된다. */
 (function () {
   'use strict';
 
@@ -2562,16 +2564,22 @@
       S.save();
     }
     if (!st.parent.printBy) st.parent.printBy = {};
+    var qs = null;
+    try { qs = new URLSearchParams(location.search); } catch (e) { /* noop */ }
+    var forceKid = !!(qs && (qs.get('mode') === 'kid' || qs.get('kid') === '1'));
     var h = String(location.hash || '').replace('#', '');
     if (st.mode !== 2) {
       st.view = 'kid';
       st.mode = 2;
       S.save();
     }
-    var target = (h === 'kid' || h === 'calendar' || h === 'parent') ? h : st.view;
+    // r17 — 어린이 모드가 기본. 루틴 '오늘의 공부'처럼 ?mode=kid 로 들어오면 저장된 마지막 모드와 상관없이 어린이 모드로 시작한다.
+    //        해시 없는 새 진입도 어린이 모드 — 부모 모드는 잠금을 거쳐 들어가고 새로고침 때만 #parent 해시로 유지된다.
+    var target = forceKid ? 'kid' : ((h === 'kid' || h === 'calendar' || h === 'parent') ? h : 'kid');
     var needLock = (target === 'parent' || target === 'calendar');
-    st.view = needLock ? 'kid' : target;
-    if (needLock) {
+    var nextView = needLock ? 'kid' : target;
+    if (st.view !== nextView) { st.view = nextView; S.save(); }
+    if (needLock || (forceKid && h)) {
       try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* noop */ }
     }
 
