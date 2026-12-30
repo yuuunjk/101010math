@@ -1655,11 +1655,28 @@ body.rp-open #kid .pc-foot{visibility:hidden}
   #kid .abox.sm{height:calc(96px*.8)}
 }
 @media (max-width:719px){
-  /* 폰 세로(412×915) — 답 칸을 아래 줄로 내려 폭 100px 안팎 · 높이 52px */
-  #kid .hexpr.big{font-size:27px}
-  #kid .abox{font-size:28px;height:52px;padding:0 .2em;border-radius:12px}
-  #kid .abox.sm{font-size:22px;height:44px}
-  #kid .abox .caret{right:6px}
+  /* 폰 세로(412×915) — r18: 좌우 2열 분할을 풀고 문제 카드를 위 전체 폭, 키패드를 아래 전체 폭으로.
+     가로셈 식과 답 칸이 좁게 눌리지 않고, 문제 카드 아래 빈 공간도 없어진다. */
+  #kid .stage{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,auto) minmax(0,1fr);gap:8px}
+  #kid .pcard{padding:8px 12px 7px}
+  #kid .pc-body{min-height:clamp(132px, 21dvh, 190px);padding:2px 0 4px}
+  #kid .kcard{align-self:stretch;justify-content:flex-start;max-height:none;min-height:0;
+    gap:5px;padding:7px 8px 8px;border-radius:13px}
+  #kid .kpad{flex:1 1 auto;min-height:0;grid-template-columns:repeat(3,minmax(0,1fr));
+    grid-template-rows:repeat(4,minmax(0,1fr));align-content:stretch}
+  #kid .kpad .k{min-height:0;font-size:24px}
+  #kid .kdel{flex:0 0 40px}
+  #kid .kcard .grade{flex:0 0 50px;font-size:14px}
+  /* 가로셈 식·답 칸 — 전체 폭을 쓰니 한 줄에 30px 식 + 30px 답 칸이 나란힌다 */
+  #kid .hexpr.big{font-size:30px}
+  #kid .eqbig{font-size:26px}
+  #kid .eqbig.small{font-size:22px}
+  #kid .abox{font-size:30px;height:58px;padding:0 .2em;border-radius:13px}
+  #kid .abox.sm{font-size:23px;height:46px}
+  #kid .abox .caret{right:7px}
+  #kid .sufbig{font-size:22px}
+  #kid .fdv .dv{--fs:32px;--dw:23px;--work:8px}
+  #kid .frem{margin-top:calc(32px*1.45);gap:2px}
 }
 @media (min-width:720px) and (max-height:760px){
   /* 낮은 가로 화면(1024×700 · 1280×700 등) */
