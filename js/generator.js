@@ -192,6 +192,8 @@
     if (form === 'h') return { k: 'h', e: p.a + ' ' + p.o + ' ' + p.b, ans: p.ans };
     p.k = 'v';
     p.f = form === 'mix' ? (rng() < 0.5 ? 'h' : 'v') : 'v';
+    // 섞어서에서 가로셈으로 뽑힌 문제도 식(e)을 같이 남긴다 — 어린이 모드 가로셈 식에 그대로 쓴다
+    if (p.f === 'h') p.e = p.a + ' ' + p.o + ' ' + p.b;
     return p;
   }
   function H(e, ans) { return { k: 'h', e: e, ans: ans }; }
@@ -1598,6 +1600,12 @@
     return 'dv|' + p.dvd + '/' + p.dvs + '=' + p.q + ',' + p.r;
   }
 
+  /** 세로셈 자료(a·o·b)로 만들어진 가로셈 문제에 식(e)이 빠져 있으면 채워 준다 */
+  function withHorizExpr(p) {
+    if (p && p.k === 'v' && p.f === 'h' && (p.e == null || p.e === '')) p.e = p.a + ' ' + p.o + ' ' + p.b;
+    return p;
+  }
+
   function generateProblems(cfg) {
     var u = C.unit(cfg.unitKey);
     if (!u) throw new Error('없는 단원: ' + cfg.unitKey);
@@ -1611,6 +1619,7 @@
       var band = Math.min(2, Math.floor(out.length / 10));
       var p = isStep ? makeStepProblem(u, cfg, rng, band) : makeLegacyProblem(u, cfg, rng);
       if (!p) { fail++; miss++; if (fail > 400 || miss > 400) break; continue; }
+      withHorizExpr(p);
       var k = pkey(p);
       if (seen[k]) { miss++; if (miss > 400) break; continue; }
       seen[k] = 1;
@@ -1625,6 +1634,7 @@
       var band2 = Math.min(2, Math.floor(out.length / 10));
       var p2 = isStep ? makeStepProblem(u, cfg, rng, band2) : makeLegacyProblem(u, cfg, rng);
       if (!p2) { fail++; if (fail > 900) throw new Error('문제를 만들지 못했어요 (' + u.id + ')'); continue; }
+      withHorizExpr(p2);
       p2.no = out.length + 1;
       p2.band = band2 + 1;
       p2.dup = true;

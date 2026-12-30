@@ -3,7 +3,10 @@
    - 어린이 모드: 한 문제씩 크게 (1~10 번호 바 · 문제 카드 · 키패드) — 2026-12-18 확정 시안
    - 문제지는 A4 1장(30문제) 또는 A4 3장(단계별 10문제씩)
    - r17: 어린이 모드가 기본 — 루틴 '오늘의 공부'에서 ?mode=kid 로 열면 저장된 마지막 모드와 상관없이 어린이 모드로 시작하고,
-          해시 없는 새 진입(직접 열기·홈 화면 아이콘)도 어린이 모드다. 부모 모드는 잠금을 거쳐 들어가며 새로고침 때만 #parent 해시로 유지된다. */
+          해시 없는 새 진입(직접 열기·홈 화면 아이콘)도 어린이 모드다. 부모 모드는 잠금을 거쳐 들어가며 새로고침 때만 #parent 해시로 유지된다.
+   - r18: 가로세로셈 '섞어서' 모드 긴급 수정 — 섞어서에서 가로셈으로 뽑힌 문제의 식이 'undefined'로 보이던 것(generator V()에 e 누락 +
+          저장된 문제지 호환용 horizExprText 폴백)을 고치고, 어린이 모드 가로셈 답 칸(.abox)을 자릿수에 맞춰 넉넉히 넓히고 키웠다.
+          섞어서 1장 문제지의 가로셈 답 빈칸(.hblank)도 46px → 74px로 넓혔다. v1.1.0 유지, ?v=r18, sw r18. */
 (function () {
   'use strict';
 
@@ -172,7 +175,10 @@
     var inline = (kind === 'k-horiz');
     var bands = [1, 2, 3].map(function (stage) {
       var cells = sheet.problems.slice((stage - 1) * 10, stage * 10).map(function (p) {
-        return '<div class="pc"><span class="pn">(' + p.no + ')</span><div class="pb">' + problemBodyHTML(p, inline) + '</div></div>';
+        // 섞어서(세로·가로가 섞인) 문제지 — 가로셈 칸은 번호 옆 여백을 줄여 답 빈칸을 넓게 쓴다
+        var horizCell = !((p.k === 'v' && p.f !== 'h') || (p.k === 'dv' && p.f !== 'h' && !p.dec));
+        var cls = 'pc' + (kind === '' && horizCell ? ' pc-h' : '');
+        return '<div class="' + cls + '"><span class="pn">(' + p.no + ')</span><div class="pb">' + problemBodyHTML(p, inline) + '</div></div>';
       }).join('');
       return '<div class="band"><div class="band-h"><b>' + stage + '단계</b>' +
         '<span class="hit"><span class="hl">맞은 개수</span><span class="hbl"></span><span class="hmax">/ 10</span></span>' +
@@ -1009,7 +1015,7 @@
     if (!p) return '';
     var base;
     if (p.k === 'dv') base = p.dvd + ' ÷ ' + p.dvs;
-    else if (p.k === 'v' && p.f !== 'h') base = p.a + ' ' + p.o + ' ' + p.b;
+    else if (p.k === 'v') base = p.a + ' ' + p.o + ' ' + p.b;
     else base = p.e;
     return base + (p.suf ? ' ' + p.suf : '');
   }
@@ -1032,6 +1038,13 @@
       '</div>';
   }
 
+  /** 가로셈 식 글자 — 예전에 저장된 '섞어서' 가로셈(e 없이 a·o·b만 있는 문제)도 그대로 보여 준다 */
+  function horizExprText(p) {
+    if (p.e != null && p.e !== '') return p.e;
+    if (p.k === 'v') return p.a + ' ' + p.o + ' ' + p.b;
+    return '';
+  }
+
   /** 가로셈·글 문제 — 식 하나 크게 + 답 칸 */
   function horizHTML(p, val, focus, ss) {
     var graded = !!ss.graded;
@@ -1039,7 +1052,7 @@
     var len = Math.max(2, Math.min(8, answerLenOf(p)));
     var boxCls = 'abox' + (val === '' ? ' empty' : '') + (graded ? (wrong ? ' bad' : ' ok') : '');
     return '<div class="fhoriz">' +
-      '<span class="hexpr big">' + exprTokens(p.e) + '</span>' +
+      '<span class="hexpr big">' + exprTokens(horizExprText(p)) + '</span>' +
       '<span class="eqbig">=</span>' +
       '<div class="' + boxCls + '" style="--aw:' + len + '"><span class="atext">' + esc(val) + '</span>' +
       (focus && !graded ? '<span class="caret"></span>' : '') + '</div>' +
